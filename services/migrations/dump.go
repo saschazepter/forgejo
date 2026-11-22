@@ -289,18 +289,31 @@ func (g *RepositoryDumper) CreateLabels(labels ...*base.Label) error {
 // CreateReleases creates releases
 func (g *RepositoryDumper) CreateReleases(releases ...*base.Release) error {
 	if g.opts.ReleaseAssets {
+		releaseAssetsPath := filepath.Join(g.baseDir, "release_assets")
+		if err := os.MkdirAll(releaseAssetsPath, os.ModePerm); err != nil {
+			return fmt.Errorf("failed to create release_assets directory: %w", err)
+		}
+
+		releaseAssetsRoot, err := os.OpenRoot(releaseAssetsPath)
+		if err != nil {
+			return fmt.Errorf("failed to open root: %w", err)
+		}
+
 		for _, release := range releases {
-			attachDir := filepath.Join("release_assets", release.TagName)
-			if err := os.MkdirAll(filepath.Join(g.baseDir, attachDir), os.ModePerm); err != nil {
+			dirName := release.TagName
+			if err := releaseAssetsRoot.MkdirAll(dirName, os.ModePerm); err != nil {
 				return err
 			}
-			for _, asset := range release.Assets {
-				attachLocalPath := filepath.Join(attachDir, asset.Name)
+			attachLocalRoot, err := releaseAssetsRoot.OpenRoot(dirName)
+			if err != nil {
+				return fmt.Errorf("failed to open root: %w", err)
+			}
 
+			for _, asset := range release.Assets {
 				// SECURITY: We cannot check the DownloadURL and DownloadFunc are safe here
 				// ... we must assume that they are safe and simply download the attachment
 				// download attachment
-				err := func(attachPath string) error {
+				err := func() error {
 					var rc io.ReadCloser
 					var err error
 					if asset.DownloadURL == nil {
@@ -317,7 +330,7 @@ func (g *RepositoryDumper) CreateReleases(releases ...*base.Release) error {
 					}
 					defer rc.Close()
 
-					fw, err := os.Create(attachPath)
+					fw, err := attachLocalRoot.Create(asset.Name)
 					if err != nil {
 						return fmt.Errorf("create: %w", err)
 					}
@@ -325,10 +338,12 @@ func (g *RepositoryDumper) CreateReleases(releases ...*base.Release) error {
 
 					_, err = io.Copy(fw, rc)
 					return err
-				}(filepath.Join(g.baseDir, attachLocalPath))
+				}()
 				if err != nil {
 					return err
 				}
+
+				attachLocalPath := filepath.Join("release_assets", dirName, asset.Name)
 				asset.DownloadURL = &attachLocalPath // to save the filepath on the yml file, change the source
 			}
 		}
