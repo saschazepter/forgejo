@@ -17,6 +17,7 @@ import (
 	"forgejo.org/models/unittest"
 	user_model "forgejo.org/models/user"
 	"forgejo.org/modules/setting"
+	"forgejo.org/modules/structs"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -260,6 +261,45 @@ func TestIssues(t *testing.T) {
 			}
 		}
 	}
+}
+
+// IssuesOptions.AllPublic should show issues in any public repo, but not if the public repo is owned by a limited or
+// private org.
+func TestIssuesAllPublicOwnerVisibility(t *testing.T) {
+	require.NoError(t, unittest.PrepareTestDatabase())
+	ctx := db.DefaultContext
+
+	var issueIDs []int64
+	var publicIssueID int64
+	for _, test := range []struct {
+		repoID     int64
+		visibility structs.VisibleType
+	}{
+		{32, structs.VisibleTypePublic},
+		{38, structs.VisibleTypeLimited},
+		{40, structs.VisibleTypePrivate},
+	} {
+		repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: test.repoID})
+		assert.False(t, repo.IsPrivate)
+		owner := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: repo.OwnerID})
+		assert.True(t, owner.IsOrganization())
+		assert.Equal(t, test.visibility, owner.Visibility) // double-check visibility of test case is expected
+
+		issue := &issues_model.Issue{RepoID: repo.ID, Index: 3, PosterID: 1, Title: "Owner visibility"}
+		require.NoError(t, issues_model.InsertIssues(ctx, issue))
+		issueIDs = append(issueIDs, issue.ID)
+		if test.visibility == structs.VisibleTypePublic {
+			publicIssueID = issue.ID
+		}
+	}
+
+	issues, err := issues_model.Issues(ctx, &issues_model.IssuesOptions{
+		AllPublic: true,
+		IssueIDs:  issueIDs,
+	})
+	require.NoError(t, err)
+	require.Len(t, issues, 1)
+	assert.Equal(t, publicIssueID, issues[0].ID)
 }
 
 func TestIssue_loadTotalTimes(t *testing.T) {
