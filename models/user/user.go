@@ -224,7 +224,7 @@ func (u *User) GetPlaceholderEmail() string {
 	return fmt.Sprintf("%s@%s", u.LowerName, setting.Service.NoReplyAddress)
 }
 
-// GetEmail returns an noreply email, if the user has set to keep his
+// GetEmail returns an noreply email, if the user has set to keep their
 // email address private, otherwise the primary email address.
 func (u *User) GetEmail() string {
 	if u.KeepEmailPrivate {
@@ -581,7 +581,7 @@ func (u *User) GetCompleteName() string {
 	return u.Name
 }
 
-// GetPronouns returns an empty string, if the user has set to keep his
+// GetPronouns returns an empty string, if the user has set to keep their
 // pronouns private from non-logged in users, otherwise the pronouns
 // are returned.
 func (u *User) GetPronouns(signed bool) string {

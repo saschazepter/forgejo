@@ -370,7 +370,7 @@ func StartRepositoryTransfer(ctx context.Context, doer, newOwner *user_model.Use
 		return err
 	}
 
-	// Admin is always allowed to transfer || user transfer repo back to his account
+	// Admin is always allowed to transfer || user transfer repo back to their account
 	if doer.IsAdmin || doer.ID == newOwner.ID {
 		return TransferOwnership(ctx, doer, newOwner, repo, teams)
 	}
