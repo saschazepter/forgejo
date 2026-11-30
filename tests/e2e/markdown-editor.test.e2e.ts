@@ -6,6 +6,7 @@
 // web_src/js/modules/tab.ts
 // web_src/css/modules/tab.css
 // web_src/js/features/comp/ComboMarkdownEditor.js
+// web_src/js/features/repo-editor.js
 // web_src/css/editor/combomarkdowneditor.css
 // templates/shared/combomarkdowneditor.tmpl
 // @watch end
@@ -40,6 +41,46 @@ test('Markdown image preview behaviour', async ({page}) => {
   // Check for the image preview via the expected attribute
   const preview = page.locator('div[data-tab="preview"] p[dir="auto"] a');
   await expect(preview).toHaveAttribute('href', 'http://localhost:3003/user2/repo1/media/branch/master/assets/logo.svg');
+  await screenshot(page);
+});
+
+// Preview images in `docs/README.md`
+test('Markdown image preview in subfolder', async ({page}) => {
+  const editPath = '/user2/repo1/src/branch/sub-home-md-img-check/docs/README.md';
+
+  const response = await page.goto(editPath, {waitUntil: 'domcontentloaded'});
+  expect(response?.status()).toBe(200);
+
+  const fakeImages = [
+    {alt: 'Local image', path: './local-image.jpg', expectedPath: 'docs/local-image.jpg'},
+    {alt: 'Absolute root image', path: '/root-image.jpg', expectedPath: 'root-image.jpg'},
+    {alt: 'Image from repository root', path: '../root-image.png', expectedPath: 'root-image.png'},
+    {alt: 'Image from nested directory', path: './images/nested-image.webp', expectedPath: 'docs/images/nested-image.webp'},
+  ];
+
+  // Click 'Edit file' tab
+  await page.locator('[data-tooltip-content="Edit file"]').click();
+
+  // This yields the codemirror editor
+  await page.locator('.cm-content').click();
+
+  // Clear all the content
+  await page.keyboard.press('ControlOrMeta+KeyA');
+
+  // Add images
+  for (const {alt, path} of fakeImages) {
+    await page.keyboard.type(`![${alt}](${path})\n`);
+  }
+
+  // Click 'Preview' tab
+  await page.locator('button[data-tab="preview"]').click();
+
+  // Check for the image preview via the expected attribute
+  const preview = page.locator('div[data-tab="preview"] p[dir="auto"]');
+  for (const {alt, expectedPath} of fakeImages) {
+    await expect(preview.locator(`img[alt="${alt}"]`)).toHaveAttribute('src', `http://localhost:3003/user2/repo1/media/branch/sub-home-md-img-check/${expectedPath}`);
+  }
+
   await screenshot(page);
 });
 
