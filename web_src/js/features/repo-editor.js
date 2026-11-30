@@ -20,9 +20,6 @@ function initEditPreviewTab($form) {
       let context = `${$this.data('context')}/`;
       const mode = $this.data('markup-mode') || 'comment';
       const $treePathEl = $form.find('input#tree_path');
-      if ($treePathEl.length > 0) {
-        context += $treePathEl.val();
-      }
       context = context.substring(0, context.lastIndexOf('/'));
 
       const formData = new FormData();

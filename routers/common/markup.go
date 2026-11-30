@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"path"
 	"strings"
 
 	"forgejo.org/modules/markup"
@@ -128,6 +129,7 @@ func (re *Renderer) RenderMarkupWebContext(ctx *context.Context, repo *context.R
 			AbsolutePrefix: false,
 			Base:           re.URLPrefix,
 			BranchPath:     re.BranchPath,
+			TreePath:       path.Dir(re.FilePath),
 		},
 		Metas:        params.meta,
 		IsWiki:       re.IsWiki,
