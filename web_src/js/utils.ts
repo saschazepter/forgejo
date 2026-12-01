@@ -17,6 +17,11 @@ export function isObject(obj: unknown): obj is object {
   return Object.prototype.toString.call(obj) === '[object Object]';
 }
 
+/** returns whether the device appears to be manufactured by Apple */
+export function isApple(platform = navigator.platform) {
+  return platform.startsWith('Mac') || platform === 'iPhone' || platform === 'iPad' || platform === 'iPod';
+}
+
 /** returns whether a dark theme is enabled */
 export function isDarkTheme(): boolean {
   const style = window.getComputedStyle(document.documentElement);

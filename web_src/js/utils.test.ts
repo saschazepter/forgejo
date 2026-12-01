@@ -3,7 +3,7 @@ import {
   basename, extname, isObject, stripTags, parseIssueHref,
   parseUrl, translateMonth, translateDay, blobToDataURI,
   toAbsoluteUrl, encodeURLEncodedBase64, decodeURLEncodedBase64,
-  isDarkTheme, getCurrentLocale, parseDom, serializeXml, sleep,
+  isApple, isDarkTheme, getCurrentLocale, parseDom, serializeXml, sleep,
   parseRepoOwnerPathInfo,
 } from './utils.ts';
 
@@ -29,6 +29,13 @@ test('extname', () => {
 test('isObject', () => {
   expect(isObject({})).toBeTruthy();
   expect(isObject([])).toBeFalsy();
+});
+
+test('isApple', () => {
+  expect(isApple('iPhone')).toBeTruthy();
+  expect(isApple('Linux x86_64')).toBeFalsy();
+  expect(isApple('MacIntel')).toBeTruthy();
+  expect(isApple('Win32')).toBeFalsy();
 });
 
 test('should return true if dark theme is enabled', () => {

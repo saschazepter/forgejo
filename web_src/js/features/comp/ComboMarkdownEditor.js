@@ -11,6 +11,7 @@ import {initTextExpander} from './TextExpander.js';
 import {showErrorToast, showHintToast} from '../../modules/toast.ts';
 import {POST} from '../../modules/fetch.ts';
 import {initTab} from '../../modules/tab.ts';
+import {isApple} from '../../utils.ts';
 
 /**
  * validate if the given textarea is non-empty.
@@ -156,7 +157,7 @@ class ComboMarkdownEditor {
         if (!this.breakLine()) return; // Nothing changed, let the default handler work.
         this.options?.onContentChanged?.(this, e);
         e.preventDefault();
-      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+      } else if ((isApple() ? e.metaKey : e.ctrlKey) && !e.shiftKey && !e.altKey) {
         const normalizedShortcutKey = e.key.charCodeAt(0) <= 127 ?
           // if ascii, e.key is preferred as it is agnostic to keyboard layouts (QWERTY/Dvorak)...
           e.key.toLowerCase() :
