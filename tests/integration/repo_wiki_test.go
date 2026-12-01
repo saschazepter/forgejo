@@ -27,15 +27,31 @@ func TestWikiSearchContent(t *testing.T) {
 	req := NewRequest(t, "GET", "/user2/repo1/wiki/search?q=This")
 	resp := MakeRequest(t, req, http.StatusOK)
 	doc := NewHTMLParser(t, resp.Body)
-	res := doc.Find(".item > b").Map(func(_ int, el *goquery.Selection) string {
-		return el.Text()
+
+	t.Run("Title", func(t *testing.T) {
+		actual := doc.Find(".item > b").Map(func(_ int, sel *goquery.Selection) string { return sel.Text() })
+		assert.Equal(t, []string{
+			"Home",
+			"Page With Spaced Name",
+			"Page With Unescaped Special Chars: (1)",
+			"Unescaped File",
+		}, actual)
 	})
-	assert.Equal(t, []string{
-		"Home",
-		"Page With Spaced Name",
-		"Page With Unescaped Special Chars: (1)",
-		"Unescaped File",
-	}, res)
+
+	t.Run("Links", func(t *testing.T) {
+		for _, i := range doc.Find(".item").EachIter() {
+			href, ok := i.Attr("href")
+			assert.True(t, ok)
+			if strings.HasSuffix(href, "/Unescaped-File") {
+				// FIXME: wiki resolution fails when the file on
+				// 	disk is not normalized by replacing the spaces with dashes
+				// 	ie, "Unescaped File.md" is assigned the sub path "Unescaped-File"
+				// 	However, /wiki/Unescaped-File attempts to open "Unescaped-File.md" instead.
+				continue
+			}
+			MakeRequest(t, NewRequest(t, "GET", href), http.StatusOK)
+		}
+	})
 }
 
 func TestWikiBranchNormalize(t *testing.T) {

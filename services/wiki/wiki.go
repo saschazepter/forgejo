@@ -406,7 +406,8 @@ func DeleteWiki(ctx context.Context, repo *repo_model.Repository) error {
 
 type SearchContentsResult struct {
 	*git.GrepResult
-	Title string
+	Title  string
+	SubURL string
 }
 
 func SearchWikiContents(ctx context.Context, repo *repo_model.Repository, keyword string) ([]SearchContentsResult, error) {
@@ -438,6 +439,7 @@ func SearchWikiContents(ctx context.Context, repo *repo_model.Repository, keywor
 		res = append(res, SearchContentsResult{
 			GrepResult: entry,
 			Title:      title,
+			SubURL:     WebPathToURLPath(wp),
 		})
 	}
 
