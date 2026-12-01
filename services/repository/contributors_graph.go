@@ -95,7 +95,15 @@ func GetContributorStats(ctx context.Context, cache cache.Cache, repo *repo_mode
 			return nil, ErrAwaitGeneration
 		}
 
-		go generateContributorStats(release, cache, cacheKey, repo, revision)
+		go func() {
+			defer func() {
+				if r := recover(); r != nil {
+					log.Error("PANIC during generateContributorStats: %v\nStacktrace: %s", r, log.Stack(2))
+				}
+			}()
+			generateContributorStats(release, cache, cacheKey, repo, revision)
+		}()
+
 		return nil, ErrAwaitGeneration
 	}
 
