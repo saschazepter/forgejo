@@ -77,10 +77,10 @@ func checkGlobMatch(t *testing.T, globstr string, list []indexerMatchList) {
 // Possible cases:
 // [http|https]://[[user]:pass@]host[:port][/[path]]
 func Test_indexerURLConstruction(t *testing.T) {
-	makeBaseConfig := func() (ConfigProvider, ConfigSection) {
+	makeBaseConfig := func(indexerType string) (ConfigProvider, ConfigSection) {
 		cfg, _ := NewConfigProviderFromData("")
 		sec := cfg.Section("indexer")
-		sec.NewKey("ISSUE_INDEXER_TYPE", "meilisearch")
+		sec.NewKey("ISSUE_INDEXER_TYPE", indexerType)
 
 		return cfg, sec
 	}
@@ -106,14 +106,35 @@ func Test_indexerURLConstruction(t *testing.T) {
 		{"host:8080", "user", "pass", "/path", "http", "http://user:pass@host:8080/path"},
 	}
 	for _, test := range testCases {
-		_, section := makeBaseConfig()
+		_, section := makeBaseConfig("meilisearch")
 		setConfigValues(section, test.host, test.username, test.password, test.path, test.protocol)
 		actual := buildConnectionString(section)
 		assert.Equal(t, test.expected, actual)
 	}
 
+	t.Run("bleve", func(t *testing.T) {
+		for _, test := range []struct {
+			path     string
+			expected string
+		}{
+			{
+				path:     "",
+				expected: "/indexers/issues.bleve",
+			},
+			{
+				path:     "custom/issues.bleve",
+				expected: "/custom/issues.bleve",
+			},
+		} {
+			_, section := makeBaseConfig("bleve")
+			setConfigValues(section, "", "", "", test.path, "")
+			actual := getIssueIndexerPath(section)
+			assert.Equal(t, test.expected, actual[len(actual)-len(test.expected):])
+		}
+	})
+
 	t.Run("Uses ISSUE_INDEXER_PASSWD_URI", func(t *testing.T) {
-		_, section := makeBaseConfig()
+		_, section := makeBaseConfig("meilisearch")
 
 		password := "password"
 
@@ -129,7 +150,7 @@ func Test_indexerURLConstruction(t *testing.T) {
 		assert.Equal(t, fmt.Sprintf("http://:%s@host", password), actual)
 	})
 	t.Run("Errors with connection string", func(t *testing.T) {
-		_, section := makeBaseConfig()
+		_, section := makeBaseConfig("meilisearch")
 		section.NewKey("ISSUE_INDEXER_CONN_STR", "http://user:pass@host:8080/path")
 		setConfigValues(section, "newHost", "newUser", "pass", "/path", "http")
 		_, err := getIndexerConnStr(section)
