@@ -113,7 +113,7 @@ func getIssueIndexerPath(sec ConfigSection) string {
 	case "bleve":
 		issuePath := filepath.ToSlash(sec.Key("ISSUE_INDEXER_PATH").MustString(filepath.ToSlash(filepath.Join(AppDataPath, "indexers/issues.bleve"))))
 		if !filepath.IsAbs(issuePath) {
-			issuePath = filepath.ToSlash(filepath.Join(AppWorkPath, Indexer.IssuePath))
+			issuePath = filepath.ToSlash(filepath.Join(AppWorkPath, issuePath))
 		}
 		return issuePath
 	case "meilisearch", "elasticsearch":
