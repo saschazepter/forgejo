@@ -210,5 +210,57 @@ quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequa
 			// the invitation is advertised on the org page
 			doc.AssertElement(t, fmt.Sprintf("a[href^='/org/invite/%s']", invite.Token), true)
 		})
+
+		t.Run("Visibility of the teams sidebar", func(t *testing.T) {
+			defer tests.PrintCurrentTest(t)()
+
+			team12URL := "/org/org3/teams/team12creators"
+			teamsURL := "/org/org3/teams"
+			team12Link := fmt.Sprintf("a[href^='%s'] .team-name", team12URL)
+			teamsLink := fmt.Sprintf(".column .header a[href^='%s']", teamsURL)
+
+			// not logged in user
+			req := NewRequest(t, "GET", "/org3")
+			doc := NewHTMLParser(t, MakeRequest(t, req, http.StatusOK).Body)
+			doc.AssertElement(t, teamsLink, false)
+			doc.AssertElement(t, team12Link, false)
+
+			// not org member
+			session := loginUser(t, "user5")
+			req = NewRequest(t, "GET", "/org3")
+			doc = NewHTMLParser(t, session.MakeRequest(t, req, http.StatusOK).Body)
+			doc.AssertElement(t, teamsLink, false)
+			doc.AssertElement(t, team12Link, false)
+
+			// org member, not part of the team
+			session = loginUser(t, "user4")
+			req = NewRequest(t, "GET", "/org3")
+			doc = NewHTMLParser(t, session.MakeRequest(t, req, http.StatusOK).Body)
+			doc.AssertElement(t, teamsLink, true)
+			doc.AssertElement(t, team12Link, false)
+
+			// org member, part of the team but not owner
+			unittest.AssertNotExistsBean(t, &org_model.TeamUser{UID: 28, TeamID: 1 /* owners team of org3 */})
+			session = loginUser(t, "user28")
+			req = NewRequest(t, "GET", "/org3")
+			doc = NewHTMLParser(t, session.MakeRequest(t, req, http.StatusOK).Body)
+			doc.AssertElement(t, teamsLink, true)
+			doc.AssertElement(t, team12Link, true)
+
+			// org owner
+			unittest.AssertExistsAndLoadBean(t, &org_model.TeamUser{UID: 2, TeamID: 1 /* owners team of org3 */})
+			session = loginUser(t, "user2")
+			req = NewRequest(t, "GET", "/org3")
+			doc = NewHTMLParser(t, session.MakeRequest(t, req, http.StatusOK).Body)
+			doc.AssertElement(t, teamsLink, true)
+			doc.AssertElement(t, team12Link, true)
+
+			// site admin
+			session = loginUser(t, "user1")
+			req = NewRequest(t, "GET", "/org3")
+			doc = NewHTMLParser(t, session.MakeRequest(t, req, http.StatusOK).Body)
+			doc.AssertElement(t, teamsLink, true)
+			doc.AssertElement(t, team12Link, true)
+		})
 	})
 }
