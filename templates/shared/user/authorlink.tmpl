@@ -3,5 +3,7 @@
 		data-tooltip-content="{{ctx.Locale.Tr "user.ghost.tooltip"}}">Ghost</a>
 {{else}}
 	<a class="author text black tw-font-semibold muted"{{if gt .ID 0}} href="{{.HomeLink}}"{{end}}>{{.GetDisplayName}}</a>
-	{{if .IsBot}}<span class="ui basic label tw-p-1 tw-align-baseline">bot</span>{{end}}
+	{{if .IsBot}}
+		<span class="ui label tw-p-1 tw-align-baseline">{{ctx.Locale.Tr "admin.users.bot"}}</span>
+	{{end}}
 {{end}}

@@ -58,6 +58,7 @@ func toUser(ctx context.Context, user *user_model.User, signed, authed bool) *ap
 		Restricted:  user.IsRestricted,
 		Location:    user.Location,
 		Pronouns:    user.GetPronouns(signed),
+		IsBot:       user.IsBot,
 		Website:     user.Website,
 		Description: user.Description,
 		// counter's
@@ -101,6 +102,7 @@ func User2UserSettings(user *user_model.User) api.UserSettings {
 		HideActivity:        user.KeepActivityPrivate,
 		DiffViewStyle:       user.DiffViewStyle,
 		EnableRepoUnitHints: user.EnableRepoUnitHints,
+		IsBot:               user.IsBot,
 	}
 }
 

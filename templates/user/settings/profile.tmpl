@@ -104,6 +104,12 @@
 						{{ctx.Locale.Tr "settings.keep_pronouns_private"}}
 						<span class="help">{{ctx.Locale.Tr "settings.keep_pronouns_private.description"}}</span>
 					</label>
+
+					<label>
+						<input name="is_bot" type="checkbox" {{if .SignedUser.IsBot}}checked{{end}}>
+						{{ctx.Locale.Tr "settings.is_bot"}}
+						<span class="help tw-block">{{ctx.Locale.Tr "settings.is_bot.description"}}</span>
+					</label>
 				</fieldset>
 
 				<button class="ui primary button">{{ctx.Locale.Tr "settings.update_profile"}}</button>

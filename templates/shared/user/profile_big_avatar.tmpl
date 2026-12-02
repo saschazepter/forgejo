@@ -20,6 +20,9 @@
 	<div class="content tw-break-anywhere profile-avatar-name">
 		{{if .ContextUser.FullName}}<span class="header text center">{{.ContextUser.FullName}}</span>{{end}}
 		<span class="username">{{.ContextUser.Name}} {{if .ContextUser.GetPronouns .IsSigned}} · {{.ContextUser.GetPronouns .IsSigned}}{{end}}</span>
+		{{if .ContextUser.IsBot}}
+			<span class="ui label tw-p-1 tw-align-baseline">{{ctx.Locale.Tr "admin.users.bot"}}</span>
+		{{end}}
 		<div class="tw-mt-2 tw-flex tw-items-center tw-gap-2 tw-justify-center">
 			<span>
 				<a class="muted" href="{{.ContextUser.HomeLink}}?tab=followers">{{svg "octicon-people" 18 "tw-mr-1"}}{{ctx.Locale.TrPluralString .NumFollowers "counters.n_followers" .NumFollowers}}</a> · <a class="muted" href="{{.ContextUser.HomeLink}}?tab=following">{{ctx.Locale.TrPluralString .NumFollowing "counters.n_following" .NumFollowing}}</a>

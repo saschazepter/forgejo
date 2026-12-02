@@ -47,6 +47,8 @@ type User struct {
 	Location string `json:"location"`
 	// the user's pronouns
 	Pronouns string `json:"pronouns"`
+	// Is user bot
+	IsBot bool `json:"is_bot"`
 	// the user's website
 	Website string `json:"website"`
 	// the user's description
@@ -82,6 +84,7 @@ type UserSettings struct {
 	Theme               string `json:"theme"`
 	DiffViewStyle       string `json:"diff_view_style"`
 	EnableRepoUnitHints bool   `json:"enable_repo_unit_hints"`
+	IsBot               bool   `json:"is_bot"`
 	// Privacy
 	HideEmail    bool `json:"hide_email"`
 	HidePronouns bool `json:"hide_pronouns"`
@@ -100,6 +103,7 @@ type UserSettingsOptions struct {
 	Theme               *string `json:"theme"`
 	DiffViewStyle       *string `json:"diff_view_style"`
 	EnableRepoUnitHints *bool   `json:"enable_repo_unit_hints"`
+	IsBot               *bool   `json:"is_bot"`
 	// Privacy
 	HideEmail    *bool `json:"hide_email"`
 	HidePronouns *bool `json:"hide_pronouns"`

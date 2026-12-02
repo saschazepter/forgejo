@@ -112,6 +112,7 @@ func ProfilePost(ctx *context.Context) {
 		Visibility:          optional.Some(form.Visibility),
 		KeepActivityPrivate: optional.Some(form.KeepActivityPrivate),
 		KeepPronounsPrivate: optional.Some(form.KeepPronounsPrivate),
+		IsBot:               optional.Some(form.IsBot),
 	}
 	if err := user_service.UpdateUser(ctx, ctx.Doer, opts); err != nil {
 		ctx.ServerError("UpdateUser", err)

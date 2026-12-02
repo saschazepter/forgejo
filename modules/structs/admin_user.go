@@ -51,4 +51,5 @@ type EditUserOption struct {
 	Restricted              *bool   `json:"restricted"`
 	Visibility              string  `json:"visibility" binding:"In(,public,limited,private)"`
 	HideEmail               *bool   `json:"hide_email"`
+	IsBot                   *bool   `json:"is_bot"`
 }

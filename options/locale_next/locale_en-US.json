@@ -430,6 +430,8 @@
 	"admin.users.list_status_filter.not_prohibit_login": "Allow login",
 	"admin.users.list_status_filter.is_2fa_enabled": "2FA enabled",
 	"admin.users.list_status_filter.not_2fa_enabled": "2FA disabled",
+	"admin.users.list_status_filter.is_bot": "Bot",
+	"admin.users.list_status_filter.not_bot": "Not bot",
 	"admin.users.name": "Username",
 	"admin.users.full_name": "Full name",
 	"admin.users.activated": "Activated",
@@ -1315,5 +1317,7 @@
 	"settings.sessions_desc": "Sign out of all browsers and devices, and revoke all persistent remember-me sessions.",
 	"settings.sessions_sign_out": "Sign out all browsers",
 	"settings.sessions_sign_out_desc": "All browsers and devices (including this one) will be signed out. Continue?",
+	"settings.is_bot": "Bot account",
+	"settings.is_bot.description": "Display a \"bot\" label on the account.",
 	"meta.last_line": "Thank you for translating Forgejo! This line isn't seen by the users but it serves other purposes in the translation management. You can place a fun fact in the translation instead of translating it."
 }

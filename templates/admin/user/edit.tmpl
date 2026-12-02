@@ -75,6 +75,13 @@
 					</div>
 					<span class="help">{{ctx.Locale.Tr "settings.keep_email_private_popup" .User.GetPlaceholderEmail}}</span>
 				</div>
+				<div class="inline field">
+					<div class="ui checkbox">
+						<label>{{ctx.Locale.Tr "settings.is_bot"}}</label>
+						<input name="bot" type="checkbox" {{if .User.IsBot}}checked{{end}}>
+					</div>
+					<span class="help tw-block">{{ctx.Locale.Tr "settings.is_bot.description"}}</span>
+				</div>
 				<div class="local field {{if .Err_Password}}error{{end}} {{if not (or (.User.IsLocal) (.User.IsOAuth2))}}tw-hidden{{end}}">
 					<label for="password">{{ctx.Locale.Tr "password"}}</label>
 					<input id="password" name="password" type="password" autocomplete="new-password">
