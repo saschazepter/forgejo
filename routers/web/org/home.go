@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
 
 	"forgejo.org/models/db"
@@ -148,6 +149,19 @@ func Home(ctx *context.Context) {
 			}
 			ctx.Data["TeamsInvitedTo"] = teams
 		}
+	}
+
+	if ctx.Doer != nil && ctx.Org.IsMember {
+		teamList, err := organization.GetUserOrgTeams(ctx, ctx.Org.Organization.ID, ctx.Doer.ID)
+		if err != nil {
+			ctx.ServerError("GetUserOrgTeams", err)
+			return
+		}
+		isTeamMember := make(map[int64]bool)
+		for _, team := range ctx.Org.Teams {
+			isTeamMember[team.ID] = slices.ContainsFunc(teamList, func(t *organization.Team) bool { return t.ID == team.ID })
+		}
+		ctx.Data["DoerIsMember"] = isTeamMember
 	}
 
 	ctx.Data["Repos"] = repos
