@@ -373,8 +373,9 @@ export async function handleReply($el) {
     // FIXME: the initialization of the dropzone is not consistent.
     // When the page is loaded, the dropzone is initialized by initGlobalDropzone, but the editor is not initialized.
     // When the form is submitted and partially reload, none of them is initialized.
+    // The dropzone is not rendered when attachments are disabled.
     const dropzone = $form.find('.dropzone')[0];
-    if (!dropzone.dropzone) await initDropzone(dropzone);
+    if (dropzone && !dropzone.dropzone) await initDropzone(dropzone);
     editor = await initComboMarkdownEditor($form.find('.combo-markdown-editor'));
   }
   editor.focus();
