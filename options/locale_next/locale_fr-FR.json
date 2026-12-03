@@ -1195,7 +1195,6 @@
 	"repo.watch.issues": "Tickets",
 	"repo.watch.pull_requests": "Pull requests",
 	"repo.watch.releases": "Publications",
-	"repo.watch.releases.hint": "(Email uniquement)",
 	"org.teams.invite_team_member.expired_list": "Invitations expirées",
 	"org.teams.invite_expires_on": "expire le %[1]s",
 	"org.teams.invited_on": "invité le %[1]s",

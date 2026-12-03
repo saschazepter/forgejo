@@ -1005,7 +1005,6 @@
 	"repo.watch.issues": "イシュー",
 	"repo.watch.pull_requests": "プルリクエスト",
 	"repo.watch.releases": "リリース",
-	"repo.watch.releases.hint": "（メールのみ）",
 	"form.RunnerName": "名前",
 	"form.website.valid_url_schemes": "許可されているURLスキーム: %s",
 	"graphs.recent_commits.title": "過去1年間のコミット数",

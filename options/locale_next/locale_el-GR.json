@@ -961,7 +961,6 @@
 	"org.teams.renew_invite": "Ανανέωση",
 	"org.teams.invite_expires_on": "λήγει στις %[1]s",
 	"org.teams.invited_on": "προσκλήθηκε στις %[1]s",
-	"repo.watch.releases.hint": "(Email μόνο)",
 	"org.teams.invite_team_member.expired_list": "Ληγμένες προσκλήσεις",
 	"modal.close": "Κλείσιμο",
 	"repo.issues.review.apply_suggestion": "Εφαρμογή πρότασης",

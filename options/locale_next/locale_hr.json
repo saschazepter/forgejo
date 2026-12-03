@@ -436,7 +436,6 @@
 	"actions.variables.edit": "Uredi varijablu",
 	"editor.replace_all": "Zamijeni sve",
 	"repo.issues.context.copy_markdown": "Kopiraj Markdown",
-	"repo.watch.releases.hint": "(Samo e-mail)",
 	"admin.system_status.total_memory_allocated": "Ukupno alokacije memorije",
 	"gpg.error.not_signed_commit": "Nije potpisana obveza",
 	"packages.owner.settings.cleanuprules.remove.days": "Ukloni verzije starije od",

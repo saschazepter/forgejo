@@ -1297,7 +1297,6 @@
 	"repo.watching": "Ag faire",
 	"repo.watch.pull_requests": "Iarratais tarraingthe",
 	"repo.watch.releases": "Eisiúintí",
-	"repo.watch.releases.hint": "(Ríomhphost amháin)",
 	"org.teams.invite_team_member.expired_list": "Cuirí imithe in éag",
 	"org.teams.invite_expires_on": "téann sé in éag ar %[1]s",
 	"org.teams.invited_on": "tugadh cuireadh ar %[1]s",

@@ -41,12 +41,8 @@
 	"quota.sizes.repos.public": "Kho mã công khai",
 	"quota.sizes.repos.all": "Kho mã",
 	"quota.sizes.all": "Tất cả",
-	"counters.n_following": {
-		"other": "%d đang theo dõi"
-	},
-	"counters.n_followers": {
-		"other": "%d người theo dõi"
-	},
+	"counters.n_following": "%d đang theo dõi",
+	"counters.n_followers": "%d người theo dõi",
 	"user.public_activity.visibility_hint.self_private_profile": "Hoạt động của bạn chỉ được hiển thị cho bạn và quản trị viên máy chủ vì hồ sơ của bạn là riêng tư. <a href=\"%s\">Thiết lập</a>.",
 	"user.public_activity.visibility_hint.admin_private": "Bạn có thể thấy hoạt động này vì bạn là quản trị viên, nhưng người dùng muốn giữ nó riêng tư.",
 	"user.public_activity.visibility_hint.self_private": "Hoạt động của bạn chỉ được hiển thị cho bạn và quản trị viên máy chủ. <a href=\"%s\">Thiết lập</a>.",
@@ -255,7 +251,6 @@
 	"repo.pulls.maintainers_can_edit": "Những người duy trì có thể chỉnh sửa đề xuất thay đổi này.",
 	"repo.pulls.maintainers_cannot_edit": "Những người duy trì không thể chỉnh sửa đề xuất thay đổi này.",
 	"migrate.select.title": "Nhập kho mã",
-	"repo.watch.releases.hint": "Chỉ sử dụng thư điện tử",
 	"repo.watch.issues": "Các vấn đề",
 	"repo.watch.pull_requests": "Các đề xuất thay đổi",
 	"repo.watch.releases": "Các bản phát hành",
