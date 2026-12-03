@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 
 	"forgejo.org/modules/optional"
+	"forgejo.org/modules/util/donotpanic"
 )
 
 var LinguistAttributes = []string{"linguist-vendored", "linguist-generated", "linguist-language", "gitlab-language", "linguist-documentation", "linguist-detectable"}
@@ -235,7 +236,7 @@ func (repo *Repository) GitAttributeChecker(treeish string, attributes ...string
 		err:             &atomic.Value{},
 	}
 
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		defer stdinReader.Close()
 		defer stdoutWriter.Close() // in case of a panic (no-op if already closed by CloseWithError at the end)
 
@@ -256,7 +257,7 @@ func (repo *Repository) GitAttributeChecker(treeish string, attributes ...string
 			ac.err.Store(err)
 		}
 		stdoutWriter.CloseWithError(err)
-	}()
+	})
 
 	return ac, nil
 }

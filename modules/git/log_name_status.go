@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"forgejo.org/modules/container"
+	"forgejo.org/modules/util/donotpanic"
 
 	"github.com/djherbis/buffer"
 	"github.com/djherbis/nio/v3"
@@ -62,7 +63,7 @@ func LogNameStatusRepo(ctx context.Context, repository, head, treepath string, p
 	}
 	cmd.AddDashesAndList(files...)
 
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		stderr := strings.Builder{}
 		err := cmd.Run(&RunOpts{
 			Dir:    repository,
@@ -75,7 +76,7 @@ func LogNameStatusRepo(ctx context.Context, repository, head, treepath string, p
 		}
 
 		_ = stdoutWriter.Close()
-	}()
+	})
 
 	// For simplicities sake we'll us a buffered reader to read from the cat-file --batch
 	bufReader := bufio.NewReaderSize(stdoutReader, 32*1024)

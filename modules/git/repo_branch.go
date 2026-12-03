@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"forgejo.org/modules/log"
+	"forgejo.org/modules/util/donotpanic"
 )
 
 // BranchPrefix base dir of the branch information file store on git
@@ -248,7 +249,7 @@ func WalkShowRef(ctx context.Context, repoPath string, extraArgs TrustedCmdArgs,
 		_ = stdoutWriter.Close()
 	}()
 
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		stderrBuilder := &strings.Builder{}
 		args := TrustedCmdArgs{"for-each-ref", "--format=%(objectname) %(refname)"}
 		args = append(args, extraArgs...)
@@ -266,7 +267,7 @@ func WalkShowRef(ctx context.Context, repoPath string, extraArgs TrustedCmdArgs,
 		} else {
 			_ = stdoutWriter.Close()
 		}
-	}()
+	})
 
 	i := 0
 	bufReader := bufio.NewReader(stdoutReader)
