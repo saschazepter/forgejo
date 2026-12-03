@@ -26,6 +26,7 @@ import (
 	"forgejo.org/modules/queue"
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/util"
+	"forgejo.org/modules/util/donotpanic"
 )
 
 // IndexerMetadata is used to send data to the queue, so it contains only the ids.
@@ -73,7 +74,9 @@ func InitIssueIndexer(syncReindex bool) <-chan struct{} {
 
 	graceful.GetManager().RunAtTerminate(finished)
 
-	// Create the Indexer
+	// Create the Indexer. Ignore unsafe-goroutine -- panic-recovery exists internally, and any other panic during init
+	// would be a system issue where service shutdown is reasonable.
+	// nosemgrep:unsafe-goroutine
 	go func() {
 		pprof.SetGoroutineLabels(ctx)
 		start := time.Now()
@@ -130,9 +133,9 @@ func InitIssueIndexer(syncReindex bool) <-chan struct{} {
 		// Populate the index
 		if !existed {
 			if syncReindex {
-				graceful.GetManager().RunWithShutdownContext(populateIssueIndexer)
+				graceful.GetManager().SafeRunWithShutdownContext(populateIssueIndexer)
 			} else {
-				go graceful.GetManager().RunWithShutdownContext(populateIssueIndexer)
+				go graceful.GetManager().SafeRunWithShutdownContext(populateIssueIndexer)
 			}
 		}
 
@@ -149,7 +152,7 @@ func InitIssueIndexer(syncReindex bool) <-chan struct{} {
 			break
 		}
 	} else if setting.Indexer.StartupTimeout > 0 {
-		go func() {
+		go donotpanic.SafeFunc(func() {
 			pprof.SetGoroutineLabels(ctx)
 			timeout := setting.Indexer.StartupTimeout
 			if graceful.GetManager().IsChild() && setting.GracefulHammerTime > 0 {
@@ -164,7 +167,7 @@ func InitIssueIndexer(syncReindex bool) <-chan struct{} {
 				issueIndexerQueue.ShutdownWait(5 * time.Second)
 				log.Fatal("Issue Indexer Initialization timed-out after: %v", timeout)
 			}
-		}()
+		})
 	}
 
 	return done

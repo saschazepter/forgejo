@@ -13,6 +13,7 @@ import (
 
 	"forgejo.org/modules/log"
 	"forgejo.org/modules/util"
+	"forgejo.org/modules/util/donotpanic"
 )
 
 // BlamePart represents block of blame - continuous lines with one sha
@@ -155,7 +156,7 @@ func CreateBlameReader(ctx context.Context, objectFormat ObjectFormat, repoPath 
 
 	done := make(chan error, 1)
 
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		stderr := bytes.Buffer{}
 		// TODO: it doesn't work for directories (the directories shouldn't be "blamed"), and the "err" should be returned by "Read" but not by "Close"
 		err := cmd.Run(&RunOpts{
@@ -169,7 +170,7 @@ func CreateBlameReader(ctx context.Context, objectFormat ObjectFormat, repoPath 
 		if err != nil {
 			log.Error("Error running git blame (dir: %v): %v, stderr: %v", repoPath, err, stderr.String())
 		}
-	}()
+	})
 
 	bufferedReader := bufio.NewReader(reader)
 

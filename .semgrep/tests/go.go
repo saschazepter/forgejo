@@ -8,6 +8,8 @@ import (
 
 	_ "net/http/pprof" // Used for debugging if enabled and a web server is running
 
+	"forgejo.org/modules/graceful"
+	"forgejo.org/modules/queue"
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/util/donotpanic"
 )
@@ -88,4 +90,11 @@ func unsafeGoroutine() {
 	go func(s string) {
 		donotpanic.SafeFunc(func() {})
 	}("abc")
+
+	var s string
+	var q *queue.WorkerPoolQueue[string]
+	// ruleid:unsafe-goroutine
+	go graceful.GetManager().RunWithCancel(s)
+	// ok:unsafe-goroutine
+	go graceful.GetManager().RunWithCancel(q)
 }
