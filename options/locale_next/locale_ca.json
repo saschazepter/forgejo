@@ -1121,7 +1121,6 @@
 	"repo.watch.issues": "Incidències",
 	"repo.watch.pull_requests": "Sol·licituds d'extracció",
 	"repo.watch.releases": "Publicacions",
-	"repo.watch.releases.hint": "(Només correu electrònic)",
 	"form.RunnerName": "Nom",
 	"graphs.recent_commits.title": "Nombre de commits l'any passat",
 	"graphs.code_frequency.title": "Freqüència de codi en l'historial de {0}",

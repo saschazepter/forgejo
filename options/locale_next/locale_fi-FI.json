@@ -898,7 +898,6 @@
 	"repo.watch.issues": "Ongelmat",
 	"repo.watch.pull_requests": "Vetopyynnöt",
 	"repo.watch.releases": "Julkaisut",
-	"repo.watch.releases.hint": "(Vain sähköposti)",
 	"moderation.report.mark_as_handled": "Merkitse käsitellyksi",
 	"moderation.report.mark_as_ignored": "Merkitse sivuutetuksi",
 	"actions.workflow.pre_execution_warning": "Työnkulkuvaroitukset:",

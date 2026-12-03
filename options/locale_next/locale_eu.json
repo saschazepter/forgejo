@@ -1096,7 +1096,6 @@
 	"repo.watch.issues": "Arazoak",
 	"repo.watch.pull_requests": "Pull requestak",
 	"repo.watch.releases": "Argitalpenak",
-	"repo.watch.releases.hint": "(Email bidez soilik)",
 	"markup.filepreview.line": "%[2]s-ko %[1]d lerroa",
 	"markup.filepreview.lines": "%[3]s-ko %[1]d - %[2]d lerroak",
 	"markup.filepreview.truncated": "Aurrebista moztu egin da",

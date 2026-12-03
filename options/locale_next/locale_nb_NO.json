@@ -474,7 +474,6 @@
 	"admin.auths.oauth2_quota_group_map": "Koble grupper fra claim til kvotegrupper. (Valgfritt – krever claim-navn ovenfor)",
 	"editor.find_previous": "Forrige treff",
 	"editor.replace": "Erstatt",
-	"repo.watch.releases.hint": "(kun e-post)",
 	"org.view_invite": "Vis",
 	"form.RunnerName": "Navn",
 	"quota.sizes.repos.public": "Offentlige depoter",
