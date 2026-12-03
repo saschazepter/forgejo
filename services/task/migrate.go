@@ -22,6 +22,7 @@ import (
 	"forgejo.org/modules/structs"
 	"forgejo.org/modules/timeutil"
 	"forgejo.org/modules/util"
+	"forgejo.org/modules/util/donotpanic"
 	"forgejo.org/services/migrations"
 	notify_service "forgejo.org/services/notify"
 )
@@ -104,7 +105,7 @@ func runMigrateTask(ctx context.Context, t *admin_model.Task) (err error) {
 	}
 
 	// check whether the task should be canceled, this goroutine is also managed by process manager
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		for {
 			select {
 			case <-time.After(2 * time.Second):
@@ -119,7 +120,7 @@ func runMigrateTask(ctx context.Context, t *admin_model.Task) (err error) {
 				return
 			}
 		}
-	}()
+	})
 
 	t.Repo, err = migrations.MigrateRepository(ctx, t.Doer, t.Owner.Name, *opts, func(format string, args ...any) {
 		message := admin_model.TranslatableMessage{

@@ -28,6 +28,7 @@ import (
 	"forgejo.org/modules/process"
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/sync"
+	"forgejo.org/modules/util/donotpanic"
 	app_context "forgejo.org/services/context"
 	issue_service "forgejo.org/services/issue"
 	notify_service "forgejo.org/services/notify"
@@ -267,13 +268,13 @@ func checkForInvalidation(ctx context.Context, requests issues_model.PullRequest
 	if err != nil {
 		return fmt.Errorf("GetRepositoryByIDCtx: %w", err)
 	}
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		// FIXME: graceful: We need to tell the manager we're doing something...
 		err := InvalidateCodeComments(ctx, requests, doer, repo, newCommitID)
 		if err != nil {
 			log.Error("PullRequestList.InvalidateCodeComments: %v", err)
 		}
-	}()
+	})
 	return nil
 }
 

@@ -31,6 +31,7 @@ import (
 	"forgejo.org/modules/paginator"
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/translation"
+	"forgejo.org/modules/util/donotpanic"
 
 	"github.com/sergi/go-diff/diffmatchpatch"
 	stdcharset "golang.org/x/net/html/charset"
@@ -1302,7 +1303,7 @@ func GetDiffSimple(ctx context.Context, gitRepo *git.Repository, opts *DiffOptio
 		_ = writer.Close()
 	}()
 
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		repoPath := gitRepo.Path
 		stderr := &bytes.Buffer{}
 		cmdDiff.SetDescription(fmt.Sprintf("GetDiffRange [repo_path: %s]", repoPath))
@@ -1316,7 +1317,7 @@ func GetDiffSimple(ctx context.Context, gitRepo *git.Repository, opts *DiffOptio
 		}
 
 		_ = writer.Close()
-	}()
+	})
 
 	diff, err = ParsePatch(cmdCtx, opts.MaxLines, opts.MaxLineCharacters, reader)
 

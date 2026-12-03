@@ -19,7 +19,7 @@ import (
 //
 //mockery:generate: true
 type Notifier interface {
-	Run()
+	Run() // notifier should spawn a goroutine if needed
 
 	AdoptRepository(ctx context.Context, doer, u *user_model.User, repo *repo_model.Repository)
 	CreateRepository(ctx context.Context, doer, u *user_model.User, repo *repo_model.Repository)

@@ -26,3 +26,12 @@ func SafeFuncWithError(fun FuncWithError) (err error) {
 
 	return fun()
 }
+
+func SafeFunc(fun func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Error("PANIC recovered: %v\nStacktrace: %s", r, log.Stack(2))
+		}
+	}()
+	fun()
+}
