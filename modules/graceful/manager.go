@@ -157,13 +157,19 @@ func (g *Manager) doShutdown() {
 	atShutdownCtx := pprof.WithLabels(g.hammerCtx, pprof.Labels("gracefulLifecycle", "post-shutdown"))
 	pprof.SetGoroutineLabels(atShutdownCtx)
 	for _, fn := range g.toRunAtShutdown {
+		// Crash on panic during shutdown is OK; already shutting down.
+		// nosemgrep: unsafe-goroutine
 		go fn()
 	}
 	g.lock.Unlock()
 
 	if setting.GracefulHammerTime >= 0 {
+		// Crash on panic during shutdown is OK; already shutting down.
+		// nosemgrep: unsafe-goroutine
 		go g.doHammerTime(setting.GracefulHammerTime)
 	}
+	// Crash on panic during shutdown is OK; already shutting down.
+	// nosemgrep: unsafe-goroutine
 	go func() {
 		g.runningServerWaitGroup.Wait()
 		// Mop up any remaining unclosed events.
@@ -207,6 +213,8 @@ func (g *Manager) doTerminate() {
 		pprof.SetGoroutineLabels(atTerminateCtx)
 
 		for _, fn := range g.toRunAtTerminate {
+			// Crash on panic in during shutdown is OK; already shutting down.
+			// nosemgrep: unsafe-goroutine
 			go fn()
 		}
 	}

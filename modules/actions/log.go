@@ -16,6 +16,7 @@ import (
 	"forgejo.org/models/dbfs"
 	"forgejo.org/modules/log"
 	"forgejo.org/modules/storage"
+	"forgejo.org/modules/util/donotpanic"
 	"forgejo.org/modules/zstd"
 
 	runnerv1 "code.forgejo.org/forgejo/actions-proto/runner/v1"
@@ -161,7 +162,7 @@ func TransferLogs(ctx context.Context, filename string) (func(), error) {
 		if err != nil {
 			return nil, fmt.Errorf("zstd NewSeekableWriter: %w", err)
 		}
-		go func() {
+		go donotpanic.SafeFunc(func() {
 			defer func() {
 				_ = w.CloseWithError(zstdWriter.Close())
 			}()
@@ -169,7 +170,7 @@ func TransferLogs(ctx context.Context, filename string) (func(), error) {
 				_ = w.CloseWithError(err)
 				return
 			}
-		}()
+		})
 	}
 
 	if _, err := storage.Actions.Save(filename, reader, -1); err != nil {

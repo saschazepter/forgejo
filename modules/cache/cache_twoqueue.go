@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"forgejo.org/modules/json"
+	"forgejo.org/modules/util/donotpanic"
 
 	mc "code.forgejo.org/go-chi/cache"
 	lru "github.com/hashicorp/golang-lru/v2"
@@ -193,7 +194,7 @@ func (c *TwoQueueCache) StartAndGC(opts mc.Options) error {
 	}
 	c.interval = opts.Interval
 	if c.interval > 0 {
-		go c.startGC()
+		go donotpanic.SafeFunc(func() { c.startGC() })
 	}
 	return err
 }

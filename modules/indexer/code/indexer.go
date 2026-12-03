@@ -23,6 +23,7 @@ import (
 	"forgejo.org/modules/queue"
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/util"
+	"forgejo.org/modules/util/donotpanic"
 )
 
 var (
@@ -156,6 +157,9 @@ func Init() {
 		log.Fatal("Unknown codes indexer type; %s", setting.Indexer.RepoType)
 	}
 
+	// Ignore unsafe-goroutine -- panic-recovery exists internally, and any other panic during init would be a system
+	// issue where service shutdown is reasonable.
+	// nosemgrep:unsafe-goroutine
 	go func() {
 		pprof.SetGoroutineLabels(ctx)
 		start := time.Now()
@@ -231,7 +235,7 @@ func Init() {
 		go graceful.GetManager().RunWithCancel(indexerQueue)
 
 		if !existed { // populate the index because it's created for the first time
-			go graceful.GetManager().RunWithShutdownContext(populateRepoIndexer)
+			go graceful.GetManager().SafeRunWithShutdownContext(populateRepoIndexer)
 		}
 		select {
 		case waitChannel <- time.Since(start):
@@ -244,7 +248,7 @@ func Init() {
 	}()
 
 	if setting.Indexer.StartupTimeout > 0 {
-		go func() {
+		go donotpanic.SafeFunc(func() {
 			pprof.SetGoroutineLabels(ctx)
 			timeout := setting.Indexer.StartupTimeout
 			if graceful.GetManager().IsChild() && setting.GracefulHammerTime > 0 {
@@ -268,7 +272,7 @@ func Init() {
 				(*globalIndexer.Load()).Close()
 				log.Fatal("Repository Indexer Initialization Timed-Out after: %v", timeout)
 			}
-		}()
+		})
 	}
 }
 

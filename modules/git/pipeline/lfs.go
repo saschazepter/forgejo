@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"forgejo.org/modules/git"
+	"forgejo.org/modules/util/donotpanic"
 )
 
 // LFSResult represents commits found using a provided pointer file hash
@@ -51,7 +52,7 @@ func FindLFSFile(repo *git.Repository, objectID git.ObjectID) ([]*LFSResult, err
 		_ = revListReader.Close()
 	}()
 
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		stderr := strings.Builder{}
 		err := git.NewCommand(repo.Ctx, "rev-list", "--all").Run(&git.RunOpts{
 			Dir:    repo.Path,
@@ -63,7 +64,7 @@ func FindLFSFile(repo *git.Repository, objectID git.ObjectID) ([]*LFSResult, err
 		} else {
 			_ = revListWriter.Close()
 		}
-	}()
+	})
 
 	// Next feed the commits in order into cat-file --batch, followed by their trees and sub trees as necessary.
 	// so let's create a batch stdin and stdout
@@ -203,7 +204,7 @@ func FindLFSFile(repo *git.Repository, objectID git.ObjectID) ([]*LFSResult, err
 	wg := sync.WaitGroup{}
 	wg.Add(3)
 
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		defer wg.Done()
 		scanner := bufio.NewScanner(nameRevStdinReader)
 		i := 0
@@ -217,9 +218,9 @@ func FindLFSFile(repo *git.Repository, objectID git.ObjectID) ([]*LFSResult, err
 			result.BranchName = strings.Split(line, "~")[0]
 			i++
 		}
-	}()
-	go NameRevStdin(repo.Ctx, shasToNameReader, nameRevStdinWriter, &wg, basePath)
-	go func() {
+	})
+	go donotpanic.SafeFunc(func() { NameRevStdin(repo.Ctx, shasToNameReader, nameRevStdinWriter, &wg, basePath) })
+	go donotpanic.SafeFunc(func() {
 		defer wg.Done()
 		defer shasToNameWriter.Close()
 		for _, result := range results {
@@ -234,7 +235,7 @@ func FindLFSFile(repo *git.Repository, objectID git.ObjectID) ([]*LFSResult, err
 				break
 			}
 		}
-	}()
+	})
 
 	wg.Wait()
 

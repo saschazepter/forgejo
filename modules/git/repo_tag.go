@@ -15,6 +15,7 @@ import (
 	"forgejo.org/modules/git/foreachref"
 	"forgejo.org/modules/log"
 	"forgejo.org/modules/util"
+	"forgejo.org/modules/util/donotpanic"
 )
 
 // TagPrefix tags prefix path on the repository
@@ -120,7 +121,7 @@ func (repo *Repository) GetTagInfos(page, pageSize int) ([]*Tag, int, error) {
 	stderr := strings.Builder{}
 	rc := &RunOpts{Dir: repo.Path, Stdout: stdoutWriter, Stderr: &stderr}
 
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		err := NewCommand(repo.Ctx, "for-each-ref").
 			AddOptionFormat("--format=%s", forEachRefFmt.Flag()).
 			AddArguments("--sort", "-*creatordate", "refs/tags").Run(rc)
@@ -129,7 +130,7 @@ func (repo *Repository) GetTagInfos(page, pageSize int) ([]*Tag, int, error) {
 		} else {
 			_ = stdoutWriter.Close()
 		}
-	}()
+	})
 
 	var tags []*Tag
 	parser := forEachRefFmt.Parser(stdoutReader)
