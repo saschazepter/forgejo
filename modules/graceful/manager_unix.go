@@ -50,10 +50,14 @@ func (g *Manager) start() {
 
 	g.notify(statusMsg("Starting Gitea"))
 	g.notify(pidMsg())
+	// Crash on panic in handleSignals is OK; should be no external data or circumstance to trigger such a panic.
+	// nosemgrep: unsafe-goroutine
 	go g.handleSignals(g.managerCtx)
 
 	// Handle clean up of unused provided listeners	and delayed start-up
 	startupDone := make(chan struct{})
+	// Currently in service startup; a crash on panic in this goroutine is a reasonable outcome.
+	// nosemgrep: unsafe-goroutine
 	go func() {
 		defer func() {
 			close(startupDone)
@@ -78,6 +82,8 @@ func (g *Manager) start() {
 		}
 	}()
 	if setting.StartupTimeout > 0 {
+		// Currently in service startup; a crash on panic in this goroutine is a reasonable outcome.
+		// nosemgrep: unsafe-goroutine
 		go func() {
 			select {
 			case <-startupDone:

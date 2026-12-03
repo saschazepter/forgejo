@@ -30,7 +30,7 @@ func Init() error {
 		return err
 	}
 
-	go populateRepoIndexer(db.DefaultContext)
+	go graceful.GetManager().SafeRunWithShutdownContext(populateRepoIndexer)
 
 	return nil
 }

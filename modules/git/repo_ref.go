@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"forgejo.org/modules/util"
+	"forgejo.org/modules/util/donotpanic"
 )
 
 // GetRefs returns all references of the repository.
@@ -89,7 +90,7 @@ func (repo *Repository) GetRefsFiltered(pattern string) ([]*Reference, error) {
 		_ = stdoutWriter.Close()
 	}()
 
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		stderrBuilder := &strings.Builder{}
 		err := NewCommand(repo.Ctx, "for-each-ref").Run(&RunOpts{
 			Dir:    repo.Path,
@@ -101,7 +102,7 @@ func (repo *Repository) GetRefsFiltered(pattern string) ([]*Reference, error) {
 		} else {
 			_ = stdoutWriter.Close()
 		}
-	}()
+	})
 
 	refs := make([]*Reference, 0)
 	bufReader := bufio.NewReader(stdoutReader)

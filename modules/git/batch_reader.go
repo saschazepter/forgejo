@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"forgejo.org/modules/log"
+	"forgejo.org/modules/util/donotpanic"
 
 	"github.com/djherbis/buffer"
 	"github.com/djherbis/nio/v3"
@@ -57,15 +58,15 @@ func catFileBatchCheck(ctx context.Context, repoPath string) (WriteCloserError, 
 	}
 
 	// Ensure cancel is called as soon as the provided context is cancelled
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		<-ctx.Done()
 		cancel()
-	}()
+	})
 
 	_, filename, line, _ := runtime.Caller(2)
 	filename = strings.TrimPrefix(filename, callerPrefix)
 
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		stderr := strings.Builder{}
 		err := NewCommand(ctx, "cat-file", "--batch-check").
 			SetDescription(fmt.Sprintf("%s cat-file --batch-check [repo_path: %s] (%s:%d)", GitExecutable, repoPath, filename, line)).
@@ -85,7 +86,7 @@ func catFileBatchCheck(ctx context.Context, repoPath string) (WriteCloserError, 
 			_ = batchStdinReader.Close()
 		}
 		close(closed)
-	}()
+	})
 
 	// For simplicities sake we'll use a buffered reader to read from the cat-file --batch-check
 	batchReader := bufio.NewReader(batchStdoutReader)
@@ -109,15 +110,15 @@ func catFileBatch(ctx context.Context, repoPath string) (WriteCloserError, *bufi
 	}
 
 	// Ensure cancel is called as soon as the provided context is cancelled
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		<-ctx.Done()
 		cancel()
-	}()
+	})
 
 	_, filename, line, _ := runtime.Caller(2)
 	filename = strings.TrimPrefix(filename, callerPrefix)
 
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		stderr := strings.Builder{}
 		err := NewCommand(ctx, "cat-file", "--batch").
 			SetDescription(fmt.Sprintf("%s cat-file --batch [repo_path: %s] (%s:%d)", GitExecutable, repoPath, filename, line)).
@@ -137,7 +138,7 @@ func catFileBatch(ctx context.Context, repoPath string) (WriteCloserError, *bufi
 			_ = batchStdinReader.Close()
 		}
 		close(closed)
-	}()
+	})
 
 	// For simplicities sake we'll us a buffered reader to read from the cat-file --batch
 	batchReader := bufio.NewReaderSize(batchStdoutReader, 32*1024)

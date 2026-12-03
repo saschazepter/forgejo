@@ -16,6 +16,7 @@ import (
 	"forgejo.org/modules/cache"
 	"forgejo.org/modules/log"
 	"forgejo.org/modules/setting"
+	"forgejo.org/modules/util/donotpanic"
 )
 
 // GetBranchCommitID returns last commit ID string of given branch.
@@ -228,7 +229,7 @@ func (repo *Repository) CommitsByFileAndRange(opts CommitsByFileAndRangeOptions)
 		_ = stdoutReader.Close()
 		_ = stdoutWriter.Close()
 	}()
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		stderr := strings.Builder{}
 		gitCmd := NewCommand(repo.Ctx, "rev-list").
 			AddOptionFormat("--max-count=%d", setting.Git.CommitsRangeSize).
@@ -250,7 +251,7 @@ func (repo *Repository) CommitsByFileAndRange(opts CommitsByFileAndRangeOptions)
 		} else {
 			_ = stdoutWriter.Close()
 		}
-	}()
+	})
 
 	objectFormat, err := repo.GetObjectFormat()
 	if err != nil {
