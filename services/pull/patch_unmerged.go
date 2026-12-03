@@ -15,6 +15,7 @@ import (
 
 	"forgejo.org/modules/git"
 	"forgejo.org/modules/log"
+	"forgejo.org/modules/util/donotpanic"
 )
 
 // lsFileLine is a Quadruplet struct (+error) representing a partially parsed line from ls-files
@@ -149,7 +150,7 @@ func unmergedFiles(ctx context.Context, tmpBasePath string, unmerged chan *unmer
 
 	ctx, cancel := context.WithCancel(ctx)
 	lsFileLineChan := make(chan *lsFileLine, 10) // give lsFileLineChan a buffer
-	go readUnmergedLsFileLines(ctx, tmpBasePath, lsFileLineChan)
+	go donotpanic.SafeFunc(func() { readUnmergedLsFileLines(ctx, tmpBasePath, lsFileLineChan) })
 	defer func() {
 		cancel()
 		for range lsFileLineChan {

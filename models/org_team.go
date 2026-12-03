@@ -16,6 +16,7 @@ import (
 	access_model "forgejo.org/models/perm/access"
 	repo_model "forgejo.org/models/repo"
 	user_model "forgejo.org/models/user"
+	"forgejo.org/modules/graceful"
 	"forgejo.org/modules/log"
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/util"
@@ -434,14 +435,14 @@ func InsertTeamMember(ctx context.Context, team *organization.Team, userID int64
 		if err := team.LoadRepositories(ctx); err != nil {
 			log.Error("team.LoadRepositories failed: %v", err)
 		}
-		// FIXME: in the goroutine, it can't access the "ctx", it could only use db.DefaultContext at the moment
-		go func(repos []*repo_model.Repository) {
+		repos := team.Repos
+		go graceful.GetManager().SafeRunWithShutdownContext(func(ctx context.Context) {
 			for _, repo := range repos {
-				if err = repo_model.WatchIfAutoWatchNewRepos(db.DefaultContext, userID, repo.ID); err != nil {
+				if err = repo_model.WatchIfAutoWatchNewRepos(ctx, userID, repo.ID); err != nil {
 					log.Error("watch repo failed: %v", err)
 				}
 			}
-		}(team.Repos)
+		})
 	}
 
 	return teamUser, nil

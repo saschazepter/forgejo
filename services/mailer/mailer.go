@@ -26,6 +26,7 @@ import (
 	"forgejo.org/modules/queue"
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/templates"
+	"forgejo.org/modules/util/donotpanic"
 	notify_service "forgejo.org/services/notify"
 
 	ntlmssp "github.com/Azure/go-ntlmssp"
@@ -441,9 +442,9 @@ func sendAsync(msgs ...*Message) {
 		return
 	}
 
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		for _, msg := range msgs {
 			_ = mailQueue.Push(msg)
 		}
-	}()
+	})
 }

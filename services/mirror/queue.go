@@ -55,6 +55,11 @@ func addMirrorToQueue(syncType SyncType, referenceID int64) {
 		return
 	}
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Error("PANIC during PushToQueue: %v\nStacktrace: %s", r, log.Stack(2))
+			}
+		}()
 		if err := PushToQueue(syncType, referenceID); err != nil {
 			log.Error("Unable to push sync request for to the queue for pull mirror repo[%d]. Error: %v", referenceID, err)
 		}

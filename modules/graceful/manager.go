@@ -75,9 +75,10 @@ func (g *Manager) RunWithCancel(rc RunCanceler) {
 	rc.Run()
 }
 
-// RunWithShutdownContext takes a function that has a context to watch for shutdown.
-// After the provided context is Done(), the main function must return once shutdown is complete.
-// (Optionally the HammerContext may be obtained and waited for however, this should be avoided if possible.)
+// RunWithShutdownContext takes a function that has a context to watch for shutdown. If the given `run` function panics,
+// the server shuts down gracefully. After the provided context is Done(), the main function must return once shutdown
+// is complete. (Optionally the HammerContext may be obtained and waited for however, this should be avoided if
+// possible.)
 func (g *Manager) RunWithShutdownContext(run func(context.Context)) {
 	g.runningServerWaitGroup.Add(1)
 	defer g.runningServerWaitGroup.Done()
@@ -85,6 +86,23 @@ func (g *Manager) RunWithShutdownContext(run func(context.Context)) {
 		if err := recover(); err != nil {
 			log.Critical("PANIC during RunWithShutdownContext: %v\nStacktrace: %s", err, log.Stack(2))
 			g.doShutdown()
+		}
+	}()
+	ctx := g.ShutdownContext()
+	pprof.SetGoroutineLabels(ctx) // We don't have a label to restore back to but I think this is fine
+	run(ctx)
+}
+
+// SafeRunWithShutdownContext takes a function that has a context to watch for shutdown. If the given `run` function
+// panics, an error is logged but the server continues to operate. After the provided context is Done(), the main
+// function must return once shutdown is complete. (Optionally the HammerContext may be obtained and waited for however,
+// this should be avoided if possible.)
+func (g *Manager) SafeRunWithShutdownContext(run func(context.Context)) {
+	g.runningServerWaitGroup.Add(1)
+	defer g.runningServerWaitGroup.Done()
+	defer func() {
+		if err := recover(); err != nil {
+			log.Critical("PANIC during SafeRunWithShutdownContext: %v\nStacktrace: %s", err, log.Stack(2))
 		}
 	}()
 	ctx := g.ShutdownContext()

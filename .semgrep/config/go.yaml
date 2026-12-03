@@ -16,3 +16,82 @@ rules:
     message: >
       switch has a case block with no content. This is treated as "break" by Go, but developers may confuse it for
       "fallthrough".  To fix this error, disambiguate by using "break" or "fallthrough".
+  - id: unsafe-goroutine
+    patterns:
+      - pattern: |-
+          go $X(...)
+      - pattern-not: |
+          go graceful.GetManager().SafeRunWithShutdownContext(...)
+      # FIXME: RunWithCancel & RunWithShutdownContext set up recovery on the goroutine, but, when a panic occurs they
+      # perform a server shutdown.  This is basically the same outcome that we're trying to avoid (albeit at least it's
+      # graceful).  As each path in the exclusion is investigated in more depth and fixed, usage of these methods may be
+      # considered safe (if a shutdown is appropriate, e.g. during server startup), or, usage of these methods should be
+      # changed to `Safe...` alternatives to just terminate the running goroutine and log errors, or, some other
+      # behaviour may appear to be reasonable.  In the interim these are flagged until the right behaviours are
+      # confirmed in each affected caller.
+      # - pattern-not: |
+      #     go graceful.GetManager().RunWithCancel(...)
+      # - pattern-not: |
+      #     go graceful.GetManager().RunWithShutdownContext(...)
+      - pattern-not: |
+          go donotpanic.SafeFunc(...)
+      - pattern-not: |
+          go func(...) {
+            donotpanic.SafeFunc(...)
+          }(...)
+      - pattern-not: |
+          go func(...) {
+            defer func() {
+              ...
+              recover()
+              ...
+            }()
+            ...
+          }(...)
+    paths:
+      exclude:
+        - /cmd              # CLI tooling is fine to panic
+        - /routers/install  # service crash during installation wouldn't be availability-disrupting
+        # FIXME: The below path exclusions should be removed, but they currently have findings that need to be fixed. In
+        # order to allow this work to proceed incrementally without regression, the rule is enabled, but these paths
+        # with problems are ignored and will be removed in chunks as issues are fixed.
+        - /modules/actions
+        - /modules/cache
+        - /modules/eventsource
+        - /modules/git
+        - /modules/graceful
+        - /modules/indexer
+        - /modules/lfs
+        - /modules/log
+        - /modules/markup
+        - /modules/queue
+        - /modules/repository
+        - /modules/ssh
+        - /modules/storage
+        - /modules/templates
+        - /modules/translation
+        - /modules/util
+        - /modules/web
+        - /routers/private
+        - /routers/web
+        - /services/actions
+        - /services/automerge
+        - /services/federation
+        - /services/feed
+        - /services/mailer
+        - /services/mirror
+        - /services/pull
+        - /services/release
+        - /services/repository
+        - /services/stats
+        - /services/task
+        - /services/uinotification
+        - /services/webhook
+    languages:
+      - go
+    severity: ERROR
+    message: >
+      Spawning a goroutine without a `recover()` within it introduces a risk where any panic in the goroutine will cause
+      a server process crash.  To fix this, add a recover block, or use
+      `graceful.GetManager().RunWith[Cancel/ShutdownContext].()` routines, or use
+      `donotpanic.[SafeFunc/SafeFuncWithError]`.
