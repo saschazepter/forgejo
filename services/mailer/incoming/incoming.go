@@ -14,9 +14,11 @@ import (
 	"strings"
 	"time"
 
+	"forgejo.org/modules/graceful"
 	"forgejo.org/modules/log"
 	"forgejo.org/modules/process"
 	"forgejo.org/modules/setting"
+	"forgejo.org/modules/util/donotpanic"
 	"forgejo.org/services/mailer/token"
 
 	"code.forgejo.org/forgejo/reply"
@@ -50,7 +52,7 @@ func Init(ctx context.Context) error {
 		return err
 	}
 
-	go func() {
+	go graceful.GetManager().RunWithShutdownContext(func(ctx context.Context) {
 		ctx, _, finished := process.GetManager().AddTypedContext(ctx, "Incoming Email", process.SystemProcessType, true)
 		defer finished()
 
@@ -73,13 +75,20 @@ func Init(ctx context.Context) error {
 				}
 			}
 		}
-	}()
+	})
 
 	return nil
 }
 
 // processIncomingEmails is the "main" method with the wait/process loop
 func processIncomingEmails(ctx context.Context) error {
+	// Prevent any panic while handling the email from bubbling up to the worker loop and shutting down the server
+	defer func() {
+		if r := recover(); r != nil {
+			log.Error("PANIC during processIncomingEmails: %v\nStacktrace: %s", r, log.Stack(2))
+		}
+	}()
+
 	server := fmt.Sprintf("%s:%d", setting.IncomingEmail.Host, setting.IncomingEmail.Port)
 
 	var c *client.Client
@@ -141,9 +150,9 @@ func waitForUpdates(ctx context.Context, c *client.Client) error {
 
 	errs := make(chan error, 1)
 	stop := make(chan struct{})
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		errs <- c.Idle(stop, nil)
-	}()
+	})
 
 	stopped := false
 	for {
@@ -189,13 +198,13 @@ func processMessages(ctx context.Context, c *client.Client) error {
 	section := &imap.BodySectionName{}
 
 	errs := make(chan error, 1)
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		errs <- c.Fetch(
 			seqset,
 			[]imap.FetchItem{section.FetchItem()},
 			messages,
 		)
-	}()
+	})
 
 	handledSet := new(imap.SeqSet)
 loop:

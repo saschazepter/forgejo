@@ -13,6 +13,7 @@ import (
 	"forgejo.org/modules/process"
 	"forgejo.org/modules/sync"
 	"forgejo.org/modules/translation"
+	"forgejo.org/modules/util/donotpanic"
 
 	"github.com/go-co-op/gocron"
 )
@@ -35,7 +36,7 @@ func NewContext(original context.Context) {
 	lock.Lock()
 	for _, task := range tasks {
 		if task.IsEnabled() && task.DoRunAtStart() {
-			go task.Run()
+			go donotpanic.SafeFunc(func() { task.Run() })
 		}
 	}
 

@@ -27,6 +27,7 @@ import (
 	"forgejo.org/modules/storage"
 	"forgejo.org/modules/typesniffer"
 	"forgejo.org/modules/util"
+	"forgejo.org/modules/util/donotpanic"
 	"forgejo.org/services/context"
 )
 
@@ -445,16 +446,7 @@ func LFSPointerFiles(ctx *context.Context) {
 	err = func() error {
 		pointerChan := make(chan lfs.PointerBlob)
 		errChan := make(chan error, 1)
-		go func() {
-			defer func() {
-				if r := recover(); r != nil {
-					log.Error("PANIC during SearchPointerBlobs: %v\nStacktrace: %s", r, log.Stack(2))
-					close(pointerChan) // assume channels weren't closed at the end of lfs.SearchPointerBlobs
-					close(errChan)
-				}
-			}()
-			lfs.SearchPointerBlobs(ctx, ctx.Repo.GitRepo, pointerChan, errChan)
-		}()
+		go donotpanic.SafeFunc(func() { lfs.SearchPointerBlobs(ctx, ctx.Repo.GitRepo, pointerChan, errChan) })
 
 		numPointers := 0
 		var numAssociated, numNoExist, numAssociatable int

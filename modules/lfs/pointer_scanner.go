@@ -17,6 +17,9 @@ import (
 
 // SearchPointerBlobs scans the whole repository for LFS pointer files
 func SearchPointerBlobs(ctx context.Context, repo *git.Repository, pointerChan chan<- PointerBlob, errChan chan<- error) {
+	defer close(pointerChan)
+	defer close(errChan)
+
 	basePath := repo.Path
 
 	catFileCheckReader, catFileCheckWriter := io.Pipe()
@@ -41,9 +44,6 @@ func SearchPointerBlobs(ctx context.Context, repo *git.Repository, pointerChan c
 	// 1. Run batch-check on all objects in the repository
 	go pipeline.CatFileBatchCheckAllObjects(ctx, catFileCheckWriter, &wg, basePath, errChan)
 	wg.Wait()
-
-	close(pointerChan)
-	close(errChan)
 }
 
 func createPointerResultsFromCatFileBatch(ctx context.Context, catFileBatchReader *io.PipeReader, wg *sync.WaitGroup, pointerChan chan<- PointerBlob) {

@@ -21,7 +21,7 @@ var notifiers []Notifier
 
 // RegisterNotifier providers method to receive notify messages
 func RegisterNotifier(notifier Notifier) {
-	go notifier.Run()
+	notifier.Run() // notifier should spawn a goroutine if needed
 	notifiers = append(notifiers, notifier)
 }
 

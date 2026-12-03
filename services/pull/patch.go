@@ -22,6 +22,7 @@ import (
 	"forgejo.org/modules/log"
 	"forgejo.org/modules/process"
 	"forgejo.org/modules/util"
+	"forgejo.org/modules/util/donotpanic"
 
 	"github.com/gobwas/glob"
 )
@@ -344,7 +345,7 @@ func AttemptThreeWayMerge(ctx context.Context, gitRepo *git.Repository, base, ou
 
 	// Then we use git ls-files -u to list the unmerged files and collate the triples in unmergedfiles
 	unmerged := make(chan *unmergedFile)
-	go unmergedFiles(ctx, gitRepo.Path, unmerged)
+	go donotpanic.SafeFunc(func() { unmergedFiles(ctx, gitRepo.Path, unmerged) })
 
 	defer func() {
 		cancel()
