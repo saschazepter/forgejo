@@ -16,6 +16,7 @@ import (
 
 	"forgejo.org/modules/log"
 	"forgejo.org/modules/util"
+	"forgejo.org/modules/util/donotpanic"
 )
 
 // Commit represents a git commit.
@@ -419,10 +420,10 @@ func GetCommitFileStatus(ctx context.Context, repoPath, commitID string) (*Commi
 	stdout, w := io.Pipe()
 	done := make(chan struct{})
 	fileStatus := NewCommitFileStatus()
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		parseCommitFileStatus(fileStatus, stdout)
 		close(done)
-	}()
+	})
 
 	stderr := new(bytes.Buffer)
 	err := NewCommand(ctx, "log", "--name-status", "-m", "--pretty=format:", "--first-parent", "--no-renames", "-z", "-1").AddDynamicArguments(commitID).Run(&RunOpts{
@@ -475,10 +476,10 @@ func GetCommitFileRenames(ctx context.Context, repoPath, commitID string) ([][2]
 	renames := [][2]string{}
 	stdout, w := io.Pipe()
 	done := make(chan struct{})
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		parseCommitRenames(&renames, stdout)
 		close(done)
-	}()
+	})
 
 	stderr := new(bytes.Buffer)
 	err := NewCommand(ctx, "show", "--name-status", "--pretty=format:", "-z", "--diff-filter=R").AddDynamicArguments(commitID).Run(&RunOpts{

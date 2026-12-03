@@ -69,6 +69,8 @@ func NewServer(network, address, name string) *Server {
 // ListenAndServe listens on the provided network address and then calls Serve
 // to handle requests on incoming connections.
 func (srv *Server) ListenAndServe(serve ServeFunction, useProxyProtocol bool) error {
+	// No reasonable behaviour to recover from a panic during shutdown await, so this is safe to miss recovery
+	// nosemgrep: unsafe-goroutine
 	go srv.awaitShutdown()
 
 	listener, err := GetListener(srv.network, srv.address)
@@ -97,6 +99,8 @@ func (srv *Server) ListenAndServe(serve ServeFunction, useProxyProtocol bool) er
 // ListenAndServeTLSConfig listens on the provided network address and then calls
 // Serve to handle requests on incoming TLS connections.
 func (srv *Server) ListenAndServeTLSConfig(tlsConfig *tls.Config, serve ServeFunction, useProxyProtocol, proxyProtocolTLSBridging bool) error {
+	// No reasonable behaviour to recover from a panic during shutdown await, so this is safe to miss recovery
+	// nosemgrep: unsafe-goroutine
 	go srv.awaitShutdown()
 
 	if tlsConfig.MinVersion == 0 {
