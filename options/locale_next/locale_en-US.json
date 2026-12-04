@@ -503,6 +503,7 @@
 	"moderation.users.already_suspended": "User account is already suspended.",
 	"moderation.users.suspend_success": "The user account has been suspended.",
 	"moderation.users.cannot_delete_admins": "Users with admin privileges cannot be deleted.",
+	"moderation.users.suspended": "Suspended",
 	"moderation.issue.deletion_success": "The issue has been deleted.",
 	"moderation.comment.deletion_success": "The comment has been deleted.",
 	"moderation.report_abuse": "Report abuse",

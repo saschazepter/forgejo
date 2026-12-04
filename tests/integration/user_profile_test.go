@@ -5,14 +5,18 @@ package integration
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
 
 	"forgejo.org/modules/git"
+	"forgejo.org/modules/optional"
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/test"
+	"forgejo.org/modules/translation"
 	repo_service "forgejo.org/services/repository"
+	user_service "forgejo.org/services/user"
 	"forgejo.org/tests"
 	"forgejo.org/tests/forgery"
 
@@ -213,6 +217,40 @@ quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequa
 
 			// Verify the repository is actually private
 			assert.True(t, profileRepo.IsPrivate, "Repository should be marked as private")
+		})
+
+		t.Run("suspended-flag", func(t *testing.T) {
+			adminSess := loginUser(t, "user1")
+			regularSess := loginUser(t, "user2")
+			checkSuspended := func(t *testing.T, sess *TestSession, suspended bool) {
+				req := NewRequest(t, "GET", "/"+user.Name)
+
+				var resp *httptest.ResponseRecorder
+				if sess != nil {
+					resp = sess.MakeRequest(t, req, http.StatusOK)
+				} else {
+					resp = MakeRequest(t, req, http.StatusOK)
+				}
+
+				locale := translation.NewLocale("en-US")
+
+				if suspended {
+					assert.Contains(t, resp.Body.String(), locale.Tr("moderation.users.suspended"))
+				} else {
+					assert.NotContains(t, resp.Body.String(), locale.Tr("moderation.users.suspended"))
+				}
+			}
+
+			checkSuspended(t, nil, false)
+			checkSuspended(t, regularSess, false)
+			checkSuspended(t, adminSess, false)
+
+			authOpts := &user_service.UpdateAuthOptions{ProhibitLogin: optional.Some(true)}
+			user_service.UpdateAuth(t.Context(), user, authOpts)
+
+			checkSuspended(t, nil, false)
+			checkSuspended(t, regularSess, false)
+			checkSuspended(t, adminSess, true)
 		})
 	})
 }
