@@ -14,6 +14,7 @@ import (
 	"forgejo.org/modules/base"
 	"forgejo.org/modules/log"
 	"forgejo.org/modules/setting"
+	"forgejo.org/modules/util/donotpanic"
 )
 
 var mailSubjectSplit = regexp.MustCompile(`(?m)^-{3,}\s*$`)
@@ -101,8 +102,10 @@ func Mailer(ctx context.Context) (*texttmpl.Template, *template.Template) {
 	if !setting.IsProd {
 		// Now subjectTemplates and bodyTemplates are both synchronized
 		// thus it is safe to call refresh from a different goroutine
-		go assetFS.WatchLocalChanges(ctx, func() {
-			refreshTemplates(false)
+		go donotpanic.SafeFunc(func() {
+			assetFS.WatchLocalChanges(ctx, func() {
+				refreshTemplates(false)
+			})
 		})
 	}
 

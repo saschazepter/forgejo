@@ -27,6 +27,7 @@ import (
 	"forgejo.org/modules/process"
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/util"
+	"forgejo.org/modules/util/donotpanic"
 
 	"github.com/gliderlabs/ssh"
 	gossh "golang.org/x/crypto/ssh"
@@ -129,28 +130,28 @@ func sessionHandler(session ssh.Session) {
 		return
 	}
 
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		defer stdin.Close()
 		if _, err := io.Copy(stdin, session); err != nil {
 			logger.Error("Failed to write session to stdin. %s", err)
 		}
-	}()
+	})
 
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		defer wg.Done()
 		defer stdout.Close()
 		if _, err := io.Copy(session, stdout); err != nil {
 			logger.Error("Failed to write stdout to session. %s", err)
 		}
-	}()
+	})
 
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		defer wg.Done()
 		defer stderr.Close()
 		if _, err := io.Copy(session.Stderr(), stderr); err != nil {
 			logger.Error("Failed to write stderr to session. %s", err)
 		}
-	}()
+	})
 
 	// Ensure all the output has been written before we wait on the command
 	// to exit.
@@ -349,6 +350,10 @@ func Listen(host string, port int, ciphers, keyExchanges, macs []string) {
 		}
 	}
 
+	// ssh server listen is invoked during server startup; we don't need to protect from panics by recovering in the
+	// goroutine.
+	//
+	// nosemgrep: unsafe-goroutine
 	go func() {
 		_, _, finished := process.GetManager().AddTypedContext(graceful.GetManager().HammerContext(), "Service: Built-in SSH server", process.SystemProcessType, true)
 		defer finished()

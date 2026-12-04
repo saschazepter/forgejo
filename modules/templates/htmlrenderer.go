@@ -25,6 +25,7 @@ import (
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/templates/scopedtmpl"
 	"forgejo.org/modules/util"
+	"forgejo.org/modules/util/donotpanic"
 )
 
 type TemplateExecutor scopedtmpl.TemplateExecutor
@@ -125,8 +126,10 @@ func initHTMLRenderer() {
 	}
 
 	if !setting.IsProd {
-		go AssetFS().WatchLocalChanges(graceful.GetManager().ShutdownContext(), func() {
-			_ = ReloadHTMLTemplates()
+		go donotpanic.SafeFunc(func() {
+			AssetFS().WatchLocalChanges(graceful.GetManager().ShutdownContext(), func() {
+				_ = ReloadHTMLTemplates()
+			})
 		})
 	}
 }
