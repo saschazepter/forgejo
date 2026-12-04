@@ -69,7 +69,7 @@ func SubcmdActionsRegister(ctx context.Context) *cli.Command {
 				Name:  "secret",
 				Usage: "the secret the runner will use to connect as a 40 character hexadecimal string",
 			},
-			&cli.StringFlag{
+			&cli.BoolFlag{
 				Name:  "secret-stdin",
 				Usage: "the secret the runner will use to connect as a 40 character hexadecimal string, read from stdin",
 			},
@@ -116,7 +116,7 @@ func readSecret(ctx context.Context, cli *cli.Command) (string, error) {
 	if cli.IsSet("secret") {
 		return cli.String("secret"), nil
 	}
-	if cli.IsSet("secret-stdin") {
+	if cli.Bool("secret-stdin") {
 		buf, err := io.ReadAll(ContextGetStdin(ctx))
 		if err != nil {
 			return "", err
