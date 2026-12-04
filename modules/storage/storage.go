@@ -13,6 +13,7 @@ import (
 
 	"forgejo.org/modules/log"
 	"forgejo.org/modules/setting"
+	"forgejo.org/modules/util/donotpanic"
 )
 
 // ErrURLNotSupported represents url is not supported
@@ -77,12 +78,12 @@ func Clean(storage ObjectStorage) error {
 func SaveFrom(objStorage ObjectStorage, p string, callback func(w io.Writer) error) error {
 	pr, pw := io.Pipe()
 	defer pr.Close()
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		defer pw.Close()
 		if err := callback(pw); err != nil {
 			_ = pw.CloseWithError(err)
 		}
-	}()
+	})
 
 	_, err := objStorage.Save(p, pr, -1)
 	return err
