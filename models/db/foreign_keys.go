@@ -5,9 +5,12 @@ package db
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
+	"testing"
 
 	"forgejo.org/modules/container"
 
@@ -111,7 +114,20 @@ func calculateTableForeignKeyOrder(tables []schemaWithDefaultBean) ([]schemaWith
 		}
 
 		if len(nextGroup) == 0 {
-			return nil, fmt.Errorf("calculateTableForeignKeyOrder: unable to figure out next table from remainingTables = %#v", remainingTables)
+			name := make([]string, len(remainingTables))
+			for i, targetTable := range remainingTables {
+				slice, ok := referencingTables[targetTable.schema.Name]
+				if ok {
+					name[i] = fmt.Sprintf("(table %s is referencing these tables, which are not found in the registered schema: %v)", targetTable.schema.Name, slice)
+				} else {
+					name[i] = fmt.Sprintf("(table %s did not match in referencingTables)", targetTable.schema.Name)
+				}
+			}
+			errString := fmt.Sprintf("calculateTableForeignKeyOrder: unable to figure out next table from remainingTables: %s.", strings.Join(name, ", "))
+			if testing.Testing() {
+				errString += " In unit tests, this is often fixed by importing forgejo.org/modules/testimport into the test module."
+			}
+			return nil, errors.New(errString)
 		}
 
 		orderedTables = append(orderedTables, nextGroup...)
