@@ -6,6 +6,8 @@ package queue
 import (
 	"context"
 	"time"
+
+	"forgejo.org/modules/util/donotpanic"
 )
 
 var pushBlockTime = 5 * time.Second
@@ -22,7 +24,7 @@ type baseQueue interface {
 func popItemByChan(ctx context.Context, popItemFn func(ctx context.Context) ([]byte, error)) (chanItem chan []byte, chanErr chan error) {
 	chanItem = make(chan []byte)
 	chanErr = make(chan error)
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		for {
 			it, err := popItemFn(ctx)
 			if err != nil {
@@ -37,6 +39,6 @@ func popItemByChan(ctx context.Context, popItemFn func(ctx context.Context) ([]b
 			}
 			chanItem <- it
 		}
-	}()
+	})
 	return chanItem, chanErr
 }

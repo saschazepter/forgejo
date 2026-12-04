@@ -19,6 +19,7 @@ import (
 	markdownutil "forgejo.org/modules/markup/markdown/util"
 	"forgejo.org/modules/setting"
 	giteautil "forgejo.org/modules/util"
+	"forgejo.org/modules/util/donotpanic"
 
 	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
 	"github.com/yuin/goldmark"
@@ -281,13 +282,14 @@ func RenderRaw(ctx *markup.RenderContext, input io.Reader, output io.Writer) err
 		_ = wr.Close()
 	}()
 
-	go func() {
+	// `render` already recovers from panics; donotpanic.SafeFunc ensures no panics in the minor remaining code:
+	go donotpanic.SafeFunc(func() {
 		if err := render(ctx, input, wr); err != nil {
 			_ = wr.CloseWithError(err)
 			return
 		}
 		_ = wr.Close()
-	}()
+	})
 
 	return markup.SanitizeReader(rd, "", output)
 }

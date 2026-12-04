@@ -167,6 +167,11 @@ func eventWriterStartGo(ctx context.Context, w EventWriter, shared bool) {
 		ctxDesc = "Logger: EventWriter (shared): " + w.GetWriterName()
 	}
 	writerCtx, writerCancel := newProcessTypedContext(ctx, ctxDesc)
+	// Ignore the unsafe goroutine semgrep rule: (a) logging event writers can't log information about the panics that
+	// occurred without a risk of creating a stack overflow (logging -> recovery -> logging), and (b) logging is likely
+	// safe from any attempt to panic the server from user-generated content.
+	//
+	// nosemgrep: unsafe-goroutine
 	go func() {
 		defer writerCancel()
 		defer close(w.Base().stopped)

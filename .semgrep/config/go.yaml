@@ -60,14 +60,6 @@ rules:
         # FIXME: The below path exclusions should be removed, but they currently have findings that need to be fixed. In
         # order to allow this work to proceed incrementally without regression, the rule is enabled, but these paths
         # with problems are ignored and will be removed in chunks as issues are fixed.
-        - /modules/lfs
-        - /modules/log
-        - /modules/markup
-        - /modules/queue
-        - /modules/repository
-        - /modules/ssh
-        - /modules/storage
-        - /modules/templates
         - /modules/translation
         - /modules/util
         - /modules/web
