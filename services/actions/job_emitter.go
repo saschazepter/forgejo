@@ -21,10 +21,7 @@ import (
 	"xorm.io/builder"
 )
 
-var (
-	logger          = log.GetManager().GetLogger(log.DEFAULT)
-	jobEmitterQueue *queue.WorkerPoolQueue[*jobUpdate]
-)
+var logger = log.GetManager().GetLogger(log.DEFAULT)
 
 type jobUpdate struct {
 	RunID int64

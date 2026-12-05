@@ -50,6 +50,7 @@ import (
 	"forgejo.org/modules/svg"
 	"forgejo.org/modules/typesniffer"
 	"forgejo.org/modules/util"
+	"forgejo.org/modules/util/donotpanic"
 	"forgejo.org/routers/web/feed"
 	"forgejo.org/services/context"
 	issue_service "forgejo.org/services/issue"
@@ -712,13 +713,13 @@ func markupRender(ctx *context.Context, renderCtx *markup.RenderContext, input i
 	markupRd, markupWr := io.Pipe()
 	defer markupWr.Close()
 	done := make(chan struct{})
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		sb := &strings.Builder{}
 		// We allow NBSP here this is rendered
 		escaped, _ = charset.EscapeControlReader(markupRd, sb, ctx.Locale, charset.FileviewContext, charset.RuneNBSP)
 		output = template.HTML(sb.String())
 		close(done)
-	}()
+	})
 	err = markup.Render(renderCtx, input, markupWr)
 	_ = markupWr.CloseWithError(err)
 	<-done

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"forgejo.org/modules/graceful"
+	"forgejo.org/modules/log"
 	"forgejo.org/modules/process"
 )
 
@@ -40,7 +41,7 @@ type requestRecordsManager struct {
 }
 
 func (manager *requestRecordsManager) startSlowQueryDetector(threshold time.Duration) {
-	go graceful.GetManager().RunWithShutdownContext(func(ctx context.Context) {
+	go graceful.GetManager().SafeRunWithShutdownContext(func(ctx context.Context) {
 		ctx, _, finished := process.GetManager().AddTypedContext(ctx, "Service: SlowQueryDetector", process.SystemProcessType, true)
 		defer finished()
 		// This go-routine checks all active requests every second.
@@ -54,26 +55,37 @@ func (manager *requestRecordsManager) startSlowQueryDetector(threshold time.Dura
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				now := time.Now()
+				// SafeRunWithShutdownContext would block a panic from causing a server shutdown, but the monitoring
+				// would not continue afterwards.  To protect the slow detector and allow it to continue running in the
+				// (unlikely) event of a panic, each iteration is separately protected from panics.
+				func() {
+					defer func() {
+						if err := recover(); err != nil {
+							log.Critical("PANIC in SlowQueryDetector: %v\nStacktrace: %s", err, log.Stack(2))
+						}
+					}()
 
-				var slowRequests []*requestRecord
+					now := time.Now()
 
-				// find all slow requests with lock
-				manager.lock.Lock()
-				for index, record := range manager.requestRecords {
-					if now.Sub(record.startTime) < threshold {
-						continue
+					var slowRequests []*requestRecord
+
+					// find all slow requests with lock
+					manager.lock.Lock()
+					for index, record := range manager.requestRecords {
+						if now.Sub(record.startTime) < threshold {
+							continue
+						}
+
+						slowRequests = append(slowRequests, record)
+						delete(manager.requestRecords, index)
 					}
+					manager.lock.Unlock()
 
-					slowRequests = append(slowRequests, record)
-					delete(manager.requestRecords, index)
-				}
-				manager.lock.Unlock()
-
-				// print logs for slow requests
-				for _, record := range slowRequests {
-					manager.print(StillExecutingEvent, record)
-				}
+					// print logs for slow requests
+					for _, record := range slowRequests {
+						manager.print(StillExecutingEvent, record)
+					}
+				}()
 			}
 		}
 	})

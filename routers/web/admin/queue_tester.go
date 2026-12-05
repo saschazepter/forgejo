@@ -13,6 +13,7 @@ import (
 	"forgejo.org/modules/process"
 	"forgejo.org/modules/queue"
 	"forgejo.org/modules/setting"
+	"forgejo.org/modules/util/donotpanic"
 )
 
 var testQueueOnce sync.Once
@@ -30,6 +31,7 @@ func initTestQueueOnce() {
 			BatchLength: 2,
 			MaxWorkers:  3,
 		}
+		var testQueue *queue.WorkerPoolQueue[int64]
 		testQueue, err := queue.NewWorkerPoolQueueWithContext(ctx, "test-queue", qs, func(t ...int64) (unhandled []int64) {
 			for range t {
 				select {
@@ -49,7 +51,7 @@ func initTestQueueOnce() {
 		queue.GetManager().AddManagedQueue(testQueue)
 		testQueue.SetWorkerMaxNumber(5)
 		go graceful.GetManager().RunWithCancel(testQueue)
-		go func() {
+		go donotpanic.SafeFunc(func() {
 			pprof.SetGoroutineLabels(ctx)
 			defer finished()
 
@@ -75,6 +77,6 @@ func initTestQueueOnce() {
 					}
 				}
 			}
-		}()
+		})
 	})
 }

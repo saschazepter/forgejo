@@ -10,6 +10,7 @@ import (
 	"forgejo.org/modules/eventsource"
 	"forgejo.org/modules/graceful"
 	"forgejo.org/modules/log"
+	"forgejo.org/modules/util/donotpanic"
 	"forgejo.org/routers/web/auth"
 	"forgejo.org/services/context"
 )
@@ -75,15 +76,15 @@ loop:
 			_, err := event.WriteTo(ctx.Resp)
 			if err != nil {
 				log.Error("Unable to write to EventStream for user %s: %v", ctx.Doer.Name, err)
-				go unregister()
+				go donotpanic.SafeFunc(unregister)
 				break loop
 			}
 			ctx.Resp.Flush()
 		case <-notify:
-			go unregister()
+			go donotpanic.SafeFunc(unregister)
 			break loop
 		case <-shutdownCtx.Done():
-			go unregister()
+			go donotpanic.SafeFunc(unregister)
 			break loop
 		case event, ok := <-messageChan:
 			if !ok {
@@ -98,7 +99,7 @@ loop:
 						Data: "here",
 					}).WriteTo(ctx.Resp)
 					ctx.Resp.Flush()
-					go unregister()
+					go donotpanic.SafeFunc(unregister)
 					auth.HandleSignOut(ctx)
 					break loop
 				}
@@ -112,7 +113,7 @@ loop:
 			_, err := event.WriteTo(ctx.Resp)
 			if err != nil {
 				log.Error("Unable to write to EventStream for user %s: %v", ctx.Doer.Name, err)
-				go unregister()
+				go donotpanic.SafeFunc(unregister)
 				break loop
 			}
 			ctx.Resp.Flush()

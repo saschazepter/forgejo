@@ -158,6 +158,11 @@ func (rfw *RotatingFileWriter) DoRotate() error {
 
 	if rfw.options.Compress {
 		go func() {
+			defer func() {
+				if err := recover(); err != nil {
+					errorf("PANIC during RotatingFileWriter compressOldFile: %v", err)
+				}
+			}()
 			err := compressOldFile(fname, rfw.options.CompressionLevel)
 			if err != nil {
 				errorf("DoRotate: %v", err)
@@ -169,11 +174,18 @@ func (rfw *RotatingFileWriter) DoRotate() error {
 		return err
 	}
 
-	go deleteOldFiles(
-		filepath.Dir(fd.Name()),
-		filepath.Base(fd.Name()),
-		time.Now().AddDate(0, 0, -rfw.options.KeepDays),
-	)
+	go func() {
+		defer func() {
+			if err := recover(); err != nil {
+				errorf("PANIC during RotatingFileWriter deleteOldFiles: %v", err)
+			}
+		}()
+		deleteOldFiles(
+			filepath.Dir(fd.Name()),
+			filepath.Base(fd.Name()),
+			time.Now().AddDate(0, 0, -rfw.options.KeepDays),
+		)
+	}()
 
 	return nil
 }

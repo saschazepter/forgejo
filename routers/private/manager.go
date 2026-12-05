@@ -15,6 +15,7 @@ import (
 	"forgejo.org/modules/queue"
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/templates"
+	"forgejo.org/modules/util/donotpanic"
 	"forgejo.org/modules/web"
 	"forgejo.org/services/context"
 )
@@ -37,12 +38,12 @@ func FlushQueues(ctx *context.PrivateContext) {
 	if opts.NonBlocking {
 		// Save the hammer ctx here - as a new one is created each time you call this.
 		baseCtx := graceful.GetManager().HammerContext()
-		go func() {
+		go donotpanic.SafeFunc(func() {
 			err := queue.GetManager().FlushAll(baseCtx, opts.Timeout)
 			if err != nil {
 				log.Error("Flushing request timed-out with error: %v", err)
 			}
-		}()
+		})
 		ctx.JSON(http.StatusAccepted, private.Response{
 			UserMsg: "Flushing",
 		})

@@ -221,9 +221,12 @@ func Init() error {
 	if hookQueue == nil {
 		return errors.New("unable to create webhook_sender queue")
 	}
+	// semgrep identifies this as an unsafe goroutine; it is safe because queue is a *queue.WorkerPoolQueue[T] which is
+	// exempt from this check, but, semgrep can only identify types if defined in the same file.
+	// nosemgrep: unsafe-goroutine
 	go graceful.GetManager().RunWithCancel(hookQueue)
 
-	go graceful.GetManager().RunWithShutdownContext(populateWebhookSendingQueue)
+	go graceful.GetManager().SafeRunWithShutdownContext(populateWebhookSendingQueue)
 
 	return nil
 }

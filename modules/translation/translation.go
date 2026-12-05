@@ -16,6 +16,7 @@ import (
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/translation/i18n"
 	"forgejo.org/modules/util"
+	"forgejo.org/modules/util/donotpanic"
 
 	"github.com/dustin/go-humanize"
 	"golang.org/x/text/language"
@@ -152,10 +153,12 @@ func InitLocales(ctx context.Context) {
 	})
 
 	if !setting.IsProd {
-		go options.AssetFS().WatchLocalChanges(ctx, func() {
-			lock.Lock()
-			defer lock.Unlock()
-			refreshLocales()
+		go donotpanic.SafeFunc(func() {
+			options.AssetFS().WatchLocalChanges(ctx, func() {
+				lock.Lock()
+				defer lock.Unlock()
+				refreshLocales()
+			})
 		})
 	}
 }
