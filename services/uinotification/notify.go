@@ -60,7 +60,10 @@ func handler(items ...issueNotificationOpts) []issueNotificationOpts {
 }
 
 func (ns *notificationService) Run() {
-	go graceful.GetManager().RunWithCancel(ns.issueQueue) // TODO: using "go" here doesn't seem right, just leave it as old code
+	// semgrep identifies this as an unsafe goroutine; it is safe because queue is a *queue.WorkerPoolQueue[T] which is
+	// exempt from this check, but, semgrep can only identify types if defined in the same file.
+	// nosemgrep: unsafe-goroutine
+	go graceful.GetManager().RunWithCancel(ns.issueQueue)
 }
 
 func (ns *notificationService) CreateIssueComment(ctx context.Context, doer *user_model.User, repo *repo_model.Repository,

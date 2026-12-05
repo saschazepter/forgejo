@@ -11,6 +11,8 @@ import (
 	notify_service "forgejo.org/services/notify"
 )
 
+var jobEmitterQueue *queue.WorkerPoolQueue[*jobUpdate]
+
 func Init() {
 	if !setting.Actions.Enabled {
 		return

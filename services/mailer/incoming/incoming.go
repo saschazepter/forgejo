@@ -52,7 +52,7 @@ func Init(ctx context.Context) error {
 		return err
 	}
 
-	go graceful.GetManager().RunWithShutdownContext(func(ctx context.Context) {
+	go graceful.GetManager().SafeRunWithShutdownContext(func(ctx context.Context) {
 		ctx, _, finished := process.GetManager().AddTypedContext(ctx, "Incoming Email", process.SystemProcessType, true)
 		defer finished()
 
@@ -64,15 +64,26 @@ func Init(ctx context.Context) error {
 			case <-ctx.Done():
 				return
 			default:
-				if err := processIncomingEmails(ctx); err != nil {
-					log.Error("Error while processing incoming emails: %v", err)
-				}
-				select {
-				case <-ctx.Done():
-					return
-				case <-time.NewTimer(10 * time.Second).C:
-					break
-				}
+				// SafeRunWithShutdownContext would block a panic from causing a server shutdown, but the incoming email
+				// monitoring would not continue afterwards.  To protect the monitoring and allow it to continue running
+				// in the event of a panic, each iteration is separately protected from panics.
+				func() {
+					defer func() {
+						if err := recover(); err != nil {
+							log.Critical("PANIC in processIncomingEmails: %v\nStacktrace: %s", err, log.Stack(2))
+						}
+					}()
+
+					if err := processIncomingEmails(ctx); err != nil {
+						log.Error("Error while processing incoming emails: %v", err)
+					}
+					select {
+					case <-ctx.Done():
+						return
+					case <-time.NewTimer(10 * time.Second).C:
+						break
+					}
+				}()
 			}
 		}
 	})
