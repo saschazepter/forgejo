@@ -2,7 +2,7 @@
 {{range $key, $value := .Reactions}}
 	{{$hasReacted := $value.HasUser $.ctxData.SignedUserID}}
 	<a role="button" class="ui label basic{{if $hasReacted}} primary{{end}}{{if not $.ctxData.IsSigned}} disabled{{end}} comment-reaction-button"
-		title="{{$value.GetFirstUsers}}"
+		data-tooltip-content="{{$value.GetFirstUsers}}"
 		aria-label="
 			{{if eq ($value.GetMoreUserCount) 0}}
 				{{ctx.Locale.Tr "repo.issues.reaction.alt_few" $value.GetFirstUsers $key}}

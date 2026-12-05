@@ -763,6 +763,15 @@ func TestIssueReaction(t *testing.T) {
 		"content": "eyes",
 	})
 	session.MakeRequest(t, req, http.StatusOK)
+
+	req = NewRequest(t, "GET", issueURL)
+	resp := session.MakeRequest(t, req, http.StatusOK)
+	htmlDoc := NewHTMLParser(t, resp.Body)
+	reaction := htmlDoc.Find(".comment-reaction-button").First()
+	assert.Equal(t, "👀", reaction.Find(".reaction").Text())
+	assert.Equal(t, "1", reaction.Find(".reaction-count").Text())
+	assert.Equal(t, "user2", reaction.AttrOr("data-tooltip-content", ""))
+
 	req = NewRequestWithValues(t, "POST", path.Join(issueURL, "/reactions/unreact"), map[string]string{
 		"content": "eyes",
 	})
