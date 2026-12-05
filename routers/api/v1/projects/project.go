@@ -46,6 +46,32 @@ func getOwnerTypeAndOwnerAndRepoFromData(ctx *context.APIContext) (
 	return ownerType, owner, repo
 }
 
+func getValidProject(ctx *context.APIContext) *project_model.Project {
+	ownerType, owner, repo := getOwnerTypeAndOwnerAndRepoFromData(ctx)
+	var err error
+	var project *project_model.Project
+	if ownerType == project_module.APIOwnerTypeRepository {
+		project, err = project_service.GetProjectByIDForOwner(ctx, ctx.Project().ProjectID, 0, repo)
+		if project != nil {
+			project.Repo = repo
+		}
+	} else {
+		project, err = project_service.GetProjectByIDForOwner(ctx, ctx.Project().ProjectID, owner.ID, repo)
+		if project != nil {
+			project.Owner = owner
+		}
+	}
+	if err != nil {
+		if project_model.IsErrProjectNotExist(err) || project_module.IsErrMismatchedOwner(err) {
+			ctx.NotFound("getValidProject", err)
+		} else {
+			ctx.ServerError("getValidProject", err)
+		}
+		return nil
+	}
+	return project
+}
+
 // CreateProject creates a project for the user/org/repo
 func CreateProject(ctx *context.APIContext) {
 	form := web.GetForm(ctx).(*api.CreateOrUpdateProjectOptions)
@@ -107,26 +133,8 @@ func ListProjects(ctx *context.APIContext) {
 
 // GetProject gets a project by id
 func GetProject(ctx *context.APIContext) {
-	ownerType, owner, repo := getOwnerTypeAndOwnerAndRepoFromData(ctx)
-	var err error
-	var project *project_model.Project
-	if ownerType == project_module.APIOwnerTypeRepository {
-		project, err = project_service.GetProjectByIDForOwner(ctx, ctx.Project().ProjectID, 0, repo)
-		if project != nil {
-			project.Repo = repo
-		}
-	} else {
-		project, err = project_service.GetProjectByIDForOwner(ctx, ctx.Project().ProjectID, owner.ID, nil)
-		if project != nil {
-			project.Owner = owner
-		}
-	}
-	if err != nil {
-		if project_model.IsErrProjectNotExist(err) || project_module.IsErrMismatchedOwner(err) {
-			ctx.NotFound("Get Project", err)
-		} else {
-			ctx.ServerError("Get Project", err)
-		}
+	project := getValidProject(ctx)
+	if ctx.Written() {
 		return
 	}
 
@@ -136,22 +144,12 @@ func GetProject(ctx *context.APIContext) {
 // UpdateProject updates a project by id
 func UpdateProject(ctx *context.APIContext) {
 	form := web.GetForm(ctx).(*api.CreateOrUpdateProjectOptions)
-	ownerType, owner, repo := getOwnerTypeAndOwnerAndRepoFromData(ctx)
-	var err error
-	var project *project_model.Project
-	if ownerType == project_module.APIOwnerTypeRepository {
-		project, err = project_service.GetProjectByIDForOwner(ctx, ctx.Project().ProjectID, 0, repo)
-	} else {
-		project, err = project_service.GetProjectByIDForOwner(ctx, ctx.Project().ProjectID, owner.ID, repo)
-	}
-	if err != nil {
-		if project_model.IsErrProjectNotExist(err) || project_module.IsErrMismatchedOwner(err) {
-			ctx.NotFound("Update Project", err)
-		} else {
-			ctx.ServerError("Update Project", err)
-		}
+
+	project := getValidProject(ctx)
+	if ctx.Written() {
 		return
 	}
+
 	if err := project_service.UpdateProject(ctx, project, form); err != nil {
 		if validation.IsErrNotValid(err) {
 			ctx.Error(http.StatusUnprocessableEntity, "Invalid Arguments", err)
@@ -165,23 +163,12 @@ func UpdateProject(ctx *context.APIContext) {
 
 // DeleteProject deletes a project by ID
 func DeleteProject(ctx *context.APIContext) {
-	ownerType, owner, repo := getOwnerTypeAndOwnerAndRepoFromData(ctx)
-	var err error
-	var project *project_model.Project
-	if ownerType == project_module.APIOwnerTypeRepository {
-		project, err = project_service.GetProjectByIDForOwner(ctx, ctx.Project().ProjectID, 0, repo)
-	} else {
-		project, err = project_service.GetProjectByIDForOwner(ctx, ctx.Project().ProjectID, owner.ID, repo)
-	}
-	if err != nil {
-		if project_model.IsErrProjectNotExist(err) || project_module.IsErrMismatchedOwner(err) {
-			ctx.NotFound("Delete Project", err)
-		} else {
-			ctx.ServerError("Delete Project", err)
-		}
+	project := getValidProject(ctx)
+	if ctx.Written() {
 		return
 	}
-	err = project_service.DeleteProjectByID(ctx, project.ID, optional.None[int64]())
+
+	err := project_service.DeleteProjectByID(ctx, project.ID, optional.None[int64]())
 	if err != nil {
 		ctx.ServerError("Delete Project", err)
 		return
@@ -192,20 +179,8 @@ func DeleteProject(ctx *context.APIContext) {
 
 // ListProjectIssues lists project issues
 func ListProjectIssues(ctx *context.APIContext) {
-	ownerType, owner, repo := getOwnerTypeAndOwnerAndRepoFromData(ctx)
-	var err error
-	var project *project_model.Project
-	if ownerType == project_module.APIOwnerTypeRepository {
-		project, err = project_service.GetProjectByIDForOwner(ctx, ctx.Project().ProjectID, 0, repo)
-	} else {
-		project, err = project_service.GetProjectByIDForOwner(ctx, ctx.Project().ProjectID, owner.ID, repo)
-	}
-	if err != nil {
-		if project_model.IsErrProjectNotExist(err) || project_module.IsErrMismatchedOwner(err) {
-			ctx.NotFound("List Project Issues", err)
-		} else {
-			ctx.ServerError("List Project Issues", err)
-		}
+	project := getValidProject(ctx)
+	if ctx.Written() {
 		return
 	}
 
@@ -232,20 +207,8 @@ func CreateProjectIssue(ctx *context.APIContext) {
 
 // createProjectColumnIssue creates an issue in a column of a project.
 func createProjectColumnIssue(ctx *context.APIContext) {
-	ownerType, owner, repo := getOwnerTypeAndOwnerAndRepoFromData(ctx)
-	var err error
-	var project *project_model.Project
-	if ownerType == project_module.APIOwnerTypeRepository {
-		project, err = project_service.GetProjectByIDForOwner(ctx, ctx.Project().ProjectID, 0, repo)
-	} else {
-		project, err = project_service.GetProjectByIDForOwner(ctx, ctx.Project().ProjectID, owner.ID, repo)
-	}
-	if err != nil {
-		if project_model.IsErrProjectNotExist(err) || project_module.IsErrMismatchedOwner(err) {
-			ctx.NotFound("Create Project Column Issue", err)
-		} else {
-			ctx.ServerError("Create Project Column Issue", err)
-		}
+	project := getValidProject(ctx)
+	if ctx.Written() {
 		return
 	}
 
