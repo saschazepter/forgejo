@@ -19,6 +19,7 @@ import (
 	"forgejo.org/modules/log"
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/updatechecker"
+	"forgejo.org/modules/util/donotpanic"
 	"forgejo.org/modules/web"
 	"forgejo.org/services/context"
 	"forgejo.org/services/cron"
@@ -189,23 +190,23 @@ func DashboardPost(ctx *context.Context) {
 	if form.Op != "" {
 		switch form.Op {
 		case "sync_repo_branches":
-			go func() {
+			go donotpanic.SafeFunc(func() {
 				if err := repo_service.AddAllRepoBranchesToSyncQueue(graceful.GetManager().ShutdownContext()); err != nil {
 					log.Error("AddAllRepoBranchesToSyncQueue: %v: %v", ctx.Doer.ID, err)
 				}
-			}()
+			})
 			ctx.Flash.Success(ctx.Tr("admin.dashboard.sync_branch.started"))
 		case "sync_repo_tags":
-			go func() {
+			go donotpanic.SafeFunc(func() {
 				if err := release_service.AddAllRepoTagsToSyncQueue(graceful.GetManager().ShutdownContext()); err != nil {
 					log.Error("AddAllRepoTagsToSyncQueue: %v: %v", ctx.Doer.ID, err)
 				}
-			}()
+			})
 			ctx.Flash.Success(ctx.Tr("admin.dashboard.sync_tag.started"))
 		default:
 			task := cron.GetTask(form.Op)
 			if task != nil {
-				go task.RunWithUser(ctx.Doer, nil)
+				go donotpanic.SafeFunc(func() { task.RunWithUser(ctx.Doer, nil) })
 				ctx.Flash.Success(ctx.Tr("admin.dashboard.task.started", ctx.Tr("admin.dashboard."+form.Op)))
 			} else {
 				ctx.Flash.Error(ctx.Tr("admin.dashboard.task.unknown", form.Op))

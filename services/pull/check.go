@@ -362,6 +362,6 @@ func Init() error {
 	}
 
 	go graceful.GetManager().RunWithCancel(prPatchCheckerQueue)
-	go graceful.GetManager().RunWithShutdownContext(InitializePullRequests)
+	go graceful.GetManager().SafeRunWithShutdownContext(InitializePullRequests)
 	return nil
 }

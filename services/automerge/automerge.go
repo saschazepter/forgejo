@@ -35,6 +35,9 @@ func Init() error {
 	if shared_automerge.PRAutoMergeQueue == nil {
 		return errors.New("unable to create pr_auto_merge queue")
 	}
+	// semgrep identifies this as an unsafe goroutine; it is safe because queue is a *queue.WorkerPoolQueue[T] which is
+	// exempt from this check, but, semgrep can only identify types if defined in the same file.
+	// nosemgrep: unsafe-goroutine
 	go graceful.GetManager().RunWithCancel(shared_automerge.PRAutoMergeQueue)
 	return nil
 }
