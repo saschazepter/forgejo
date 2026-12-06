@@ -15,6 +15,7 @@ test('Markup with #xyz-mode-only', async ({page}) => {
 
   const comment = page.locator('.comment-body>.markup', {hasText: 'test markup light/dark-mode-only'});
   await expect(comment).toBeVisible();
+  await comment.scrollIntoViewIfNeeded();
   await expect(comment.locator('[src$="#gh-light-mode-only"]')).toBeVisible();
   await expect(comment.locator('[src$="#gh-dark-mode-only"]')).toBeHidden();
   await screenshot(page);

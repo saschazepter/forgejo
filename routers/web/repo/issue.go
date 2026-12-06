@@ -1663,21 +1663,6 @@ func ViewIssue(ctx *context.Context) {
 	// Render comments and fetch participants.
 	participants[0] = issue.Poster
 
-	if err := issue.Comments.LoadAttachmentsByIssue(ctx); err != nil {
-		ctx.ServerError("LoadAttachmentsByIssue", err)
-		return
-	}
-
-	if err := issue.Comments.LoadPosters(ctx); err != nil {
-		ctx.ServerError("LoadPosters", err)
-		return
-	}
-
-	if err := issue.Comments.LoadReviews(ctx); err != nil {
-		ctx.ServerError("LoadReviews", err)
-		return
-	}
-
 	if err := issue.Comments.LoadResolveDoers(ctx); err != nil {
 		ctx.ServerError("LoadResolveDoers", err)
 		return
