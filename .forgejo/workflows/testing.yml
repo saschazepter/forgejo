@@ -74,7 +74,7 @@ jobs:
     runs-on: docker
     needs: [backend-checks, frontend-checks]
     container:
-      image: 'data.forgejo.org/oci/ci:3'
+      image: 'data.forgejo.org/oci/ci:4'
       # options: --tmpfs /tmp:exec,noatime # Too much memory usage
     services:
       elasticsearch:
@@ -118,7 +118,7 @@ jobs:
     runs-on: docker
     needs: [backend-checks, frontend-checks]
     container:
-      image: 'data.forgejo.org/oci/ci:3'
+      image: 'data.forgejo.org/oci/ci:4'
       # options: --tmpfs /tmp:exec,noatime # Too much memory usage
     steps:
       - uses: https://data.forgejo.org/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -285,7 +285,7 @@ jobs:
     runs-on: docker
     needs: [backend-checks, frontend-checks]
     container:
-      image: 'data.forgejo.org/oci/ci:3'
+      image: 'data.forgejo.org/oci/ci:4'
       # options: --tmpfs /tmp:exec,noatime # Too much memory usage
     steps:
       - uses: https://data.forgejo.org/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -311,7 +311,7 @@ jobs:
     if: vars.ROLE == 'forgejo-coding' || vars.ROLE == 'forgejo-testing'
     runs-on: docker
     container:
-      image: 'data.forgejo.org/oci/ci:3'
+      image: 'data.forgejo.org/oci/ci:4'
     needs: [test-unit, test-e2e, test-sqlite]
     steps:
       - uses: https://data.forgejo.org/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -13,7 +13,7 @@ jobs:
     if: vars.ROLE == 'forgejo-coding' && github.event.pull_request.merged
     runs-on: docker
     container:
-      image: 'data.forgejo.org/oci/ci:3'
+      image: 'data.forgejo.org/oci/ci:4'
     steps:
       - uses: https://data.forgejo.org/forgejo/set-milestone@4010c1a99aa87eed8acd94064b4fa93f675ba561 # v1.0.0
         with:

@@ -12,7 +12,7 @@ jobs:
     if: ${{ !contains(forgejo.event.pull_request.labels.*.name, 'run-end-to-end-tests') }}
     runs-on: docker
     container:
-      image: data.forgejo.org/oci/ci:3
+      image: data.forgejo.org/oci/ci:4
     steps:
       - name: fetch PR diff
         run: |
