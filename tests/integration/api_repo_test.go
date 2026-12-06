@@ -11,16 +11,19 @@ import (
 
 	auth_model "forgejo.org/models/auth"
 	"forgejo.org/models/db"
+	"forgejo.org/models/perm"
 	access_model "forgejo.org/models/perm/access"
 	repo_model "forgejo.org/models/repo"
 	unit_model "forgejo.org/models/unit"
 	"forgejo.org/models/unittest"
 	user_model "forgejo.org/models/user"
 	"forgejo.org/modules/git"
+	repo_module "forgejo.org/modules/repository"
 	"forgejo.org/modules/setting"
 	api "forgejo.org/modules/structs"
 	repo_service "forgejo.org/services/repository"
 	"forgejo.org/tests"
+	"forgejo.org/tests/forgery"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -127,6 +130,60 @@ func TestAPIUserReposAccessTokenResources(t *testing.T) {
 		assert.True(t, foundRepo2)   // private user2/repo2, allowed inside fine-grain
 		assert.False(t, foundRepo16) // private user2/repo16, denied outside fine-grain
 	})
+}
+
+func TestAPIUserReposAccessViaCollaborator(t *testing.T) {
+	defer tests.PrepareTestEnv(t)()
+
+	orgAdminUser := forgery.CreateUser(t, &forgery.CreateUserOptions{})
+	privateOrg := forgery.CreateOrganisation(t, orgAdminUser, &forgery.CreateOrganisationOptions{Visibility: api.VisibleTypePrivate})
+
+	userA := forgery.CreateUser(t, &forgery.CreateUserOptions{})
+	userB := forgery.CreateUser(t, &forgery.CreateUserOptions{})
+
+	repoA := forgery.CreateRepository(t, privateOrg.AsUser(), &forgery.CreateRepositoryOptions{
+		IsPrivate: true,
+	})
+	repoB := forgery.CreateRepository(t, privateOrg.AsUser(), &forgery.CreateRepositoryOptions{
+		IsPrivate: true,
+	})
+
+	err := repo_module.AddCollaborator(t.Context(), repoA, userA)
+	require.NoError(t, err)
+	err = repo_module.AddCollaborator(t.Context(), repoA, userB)
+	require.NoError(t, err)
+	err = repo_module.AddCollaborator(t.Context(), repoB, userA)
+	require.NoError(t, err)
+	// userB has no access to repoB
+
+	err = repo_module.ChangeCollaborationAccessMode(t.Context(), repoA, userA.ID, perm.AccessModeWrite)
+	require.NoError(t, err)
+	err = repo_module.ChangeCollaborationAccessMode(t.Context(), repoA, userB.ID, perm.AccessModeWrite)
+	require.NoError(t, err)
+	err = repo_module.ChangeCollaborationAccessMode(t.Context(), repoB, userA.ID, perm.AccessModeWrite)
+	require.NoError(t, err)
+	// userB has no access to repoB
+
+	userArepoAOnlyToken := createFineGrainedRepoAccessToken(t, userA.Name,
+		[]auth_model.AccessTokenScope{auth_model.AccessTokenScopeReadRepository},
+		[]int64{repoA.ID},
+	)
+	userBrepoAOnlyToken := createFineGrainedRepoAccessToken(t, userB.Name,
+		[]auth_model.AccessTokenScope{auth_model.AccessTokenScopeReadRepository},
+		[]int64{repoA.ID},
+	)
+
+	req := NewRequestf(t, "GET", "/api/v1/repos/%s/%s", privateOrg.Name, repoA.Name).AddTokenAuth(userArepoAOnlyToken)
+	MakeRequest(t, req, http.StatusOK)
+
+	req = NewRequestf(t, "GET", "/api/v1/repos/%s/%s", privateOrg.Name, repoB.Name).AddTokenAuth(userArepoAOnlyToken)
+	MakeRequest(t, req, http.StatusNotFound) // Because the repo-specific token doesn't allow access.
+
+	req = NewRequestf(t, "GET", "/api/v1/repos/%s/%s", privateOrg.Name, repoA.Name).AddTokenAuth(userBrepoAOnlyToken)
+	MakeRequest(t, req, http.StatusOK)
+
+	req = NewRequestf(t, "GET", "/api/v1/repos/%s/%s", privateOrg.Name, repoB.Name).AddTokenAuth(userBrepoAOnlyToken)
+	MakeRequest(t, req, http.StatusNotFound) // Because *both* userB has no access to repoB, and, the repo-specific token doesn't allow access.
 }
 
 func TestAPISearchRepo(t *testing.T) {
