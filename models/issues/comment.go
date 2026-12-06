@@ -544,6 +544,10 @@ func (c *Comment) LoadLabel(ctx context.Context) error {
 		return nil
 	}
 
+	if c.LabelID == 0 {
+		return nil
+	}
+
 	var label Label
 	has, err := db.GetEngine(ctx).ID(c.LabelID).Get(&label)
 	if err != nil {

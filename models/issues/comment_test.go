@@ -12,7 +12,9 @@ import (
 	repo_model "forgejo.org/models/repo"
 	"forgejo.org/models/unittest"
 	user_model "forgejo.org/models/user"
+	"forgejo.org/modules/log"
 	"forgejo.org/modules/structs"
+	"forgejo.org/modules/test"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -206,4 +208,45 @@ func TestCheckLineRangeValid_SingleLine(t *testing.T) {
 	valid2, err := c2.CheckLineRangeValid(t.Context(), nil, "any-commit-id")
 	require.NoError(t, err)
 	assert.True(t, valid2)
+}
+
+func TestCommentLoadLabel(t *testing.T) {
+	require.NoError(t, unittest.PrepareTestDatabase())
+
+	t.Run("existing label", func(t *testing.T) {
+		comment := &issues_model.Comment{ID: 1, Type: issues_model.CommentTypeLabel, LabelID: 1}
+		require.NoError(t, comment.LoadLabel(db.DefaultContext))
+		require.NotNil(t, comment.Label)
+		assert.EqualValues(t, 1, comment.Label.ID)
+	})
+
+	t.Run("no label", func(t *testing.T) {
+		lc, cleanup := test.NewLogChecker(log.DEFAULT, log.WARN)
+		lc.Filter("cannot load label").StopMark("load label checked")
+		defer cleanup()
+
+		comment := &issues_model.Comment{ID: 2, Type: issues_model.CommentTypeComment}
+		require.NoError(t, comment.LoadLabel(db.DefaultContext))
+		assert.Nil(t, comment.Label)
+
+		log.Warn("load label checked")
+		filtered, stopped := lc.Check(5 * time.Second)
+		assert.True(t, stopped)
+		assert.False(t, filtered[0], "no warning expected for a comment without a label")
+	})
+
+	t.Run("deleted label", func(t *testing.T) {
+		lc, cleanup := test.NewLogChecker(log.DEFAULT, log.WARN)
+		lc.Filter("cannot load label").StopMark("load label checked")
+		defer cleanup()
+
+		comment := &issues_model.Comment{ID: 3, Type: issues_model.CommentTypeLabel, LabelID: unittest.NonexistentID}
+		require.NoError(t, comment.LoadLabel(db.DefaultContext))
+		assert.Nil(t, comment.Label)
+
+		log.Warn("load label checked")
+		filtered, stopped := lc.Check(5 * time.Second)
+		assert.True(t, stopped)
+		assert.True(t, filtered[0], "a deleted label must still be reported")
+	})
 }
