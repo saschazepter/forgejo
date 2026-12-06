@@ -1,5 +1,4 @@
 import $ from 'jquery';
-import '../vendor/jquery.are-you-sure.js';
 import {clippie} from 'clippie';
 import {createDropzone} from './dropzone.js';
 import {showGlobalErrorMessage} from '../bootstrap.js';
@@ -14,16 +13,9 @@ import '../htmx.ts';
 import {initTab} from '../modules/tab.ts';
 import {initGlobalShowModal} from './show-modal.ts';
 import {showModal} from '../modules/modal.ts';
+import {ATTR_DIRTY, EVENT_CHECKFORM} from './leave-confirm.ts';
 
 const {appUrl, appSubUrl, i18n} = window.config;
-
-export function initGlobalFormDirtyLeaveConfirm() {
-  // Warn users that try to leave a page after entering data into a form.
-  // Except on sign-in pages, and for forms marked as 'ignore-dirty'.
-  if (!$('.user.signin').length) {
-    $('form:not(.ignore-dirty)').areYouSure();
-  }
-}
 
 export function initHeadNavbarContentToggle() {
   const navbar = document.getElementById('navbar');
@@ -86,7 +78,7 @@ async function fetchActionDoRequest(actionElem, url, opt) {
     if (resp.status === 200) {
       let {redirect} = await resp.json();
       redirect = redirect || actionElem.getAttribute('data-redirect');
-      actionElem.classList.remove('dirty'); // remove the areYouSure check before reloading
+      actionElem.removeAttribute(ATTR_DIRTY); // reloading here is intentional; no need to ask the user they're sure
       if (redirect) {
         fetchActionDoRedirect(redirect);
       } else {
@@ -255,13 +247,13 @@ export async function initDropzone(dropzoneEl, zone = undefined) {
     input.name = 'files';
     input.type = 'hidden';
     input.value = data.uuid;
-    $(input).data('ays-orig', 'dirty'); // manually mark the field "dirty" using a dummy "original value"
+    input.toggleAttribute(ATTR_DIRTY, true); // manually mark the field "dirty"
     const inputPath = document.createElement('input');
     inputPath.name = `files_fullpath[${data.uuid}]`;
     inputPath.type = 'hidden';
     inputPath.value = htmlEscape(file.fullPath || file.name);
     dropzoneEl.querySelector('.files').append(input, inputPath);
-    dropzoneEl.dispatchEvent(new Event('rescan', {bubbles: true})); // re-check form inputs (we just added one, so probably "dirty")
+    dropzoneEl.dispatchEvent(new Event(EVENT_CHECKFORM, {bubbles: true})); // re-check form inputs (we just added one, so probably "dirty")
 
     // Create a "Copy Link" element, to conveniently copy the image
     // or file link as Markdown to the clipboard
@@ -306,7 +298,7 @@ export async function initDropzone(dropzoneEl, zone = undefined) {
       this.on('removedfile', async (file) => {
         document.getElementById(file.uuid)?.remove();
         document.querySelector(`input[name="files_fullpath[${file.uuid}]"]`)?.remove();
-        dropzoneEl.dispatchEvent(new Event('checkform', {bubbles: true})); // re-check form inputs (is it still "dirty"? have we removed all file previews?)
+        dropzoneEl.dispatchEvent(new Event(EVENT_CHECKFORM, {bubbles: true})); // re-check form inputs (is it still "dirty"? have we removed all file previews?)
         if (disableRemovedfileEvent) return;
         if (dropzoneEl.getAttribute('data-remove-url') && !fileUuidDict[file.uuid].submitted) {
           try {

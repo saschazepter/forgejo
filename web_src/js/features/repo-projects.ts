@@ -2,6 +2,7 @@ import $ from 'jquery';
 import {contrastColor} from '../utils/color.ts';
 import {createSortable} from '../modules/sortable.ts';
 import {POST, DELETE, PUT} from '../modules/fetch.ts';
+import {ATTR_DIRTY} from './leave-confirm.ts';
 import {type SortableEvent} from 'sortablejs';
 
 function updateIssueCount(cards: Element) {
@@ -21,7 +22,7 @@ async function createNewColumn(url: string, columnTitle: JQuery, projectColorInp
   } catch (error) {
     console.error(error);
   } finally {
-    columnTitle.closest('form').removeClass('dirty');
+    columnTitle.get(0).closest('form')?.removeAttribute(ATTR_DIRTY); // user already submitted; no need to ask they're sure
     window.location.reload();
   }
 }
@@ -118,7 +119,7 @@ export function initRepoProject() {
         console.error(error);
       } finally {
         projectTitleLabel.textContent = projectTitleInput?.value;
-        projectTitleInput.closest('form')?.classList.remove('dirty');
+        projectTitleInput.closest('form')?.removeAttribute(ATTR_DIRTY); // user just submitted; no need to ask they're sure
         const dividers = boardColumn.querySelectorAll<HTMLDivElement>(':scope > .divider');
         if (projectColorInput.value) {
           const color = contrastColor(projectColorInput.value);
