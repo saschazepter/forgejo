@@ -183,7 +183,12 @@ func GetUserRepoPermissionWithReducer(ctx context.Context, repo *repo_model.Repo
 		if err != nil {
 			return perm, fmt.Errorf("failure in ReduceRepoAccess: %w", err)
 		}
-		perm.UnitsMode[unit] = reduced
+		// HasAccess() checks len(p.UnitsMode), so ensure that no-access units are removed.
+		if reduced == perm_model.AccessModeNone {
+			delete(perm.UnitsMode, unit)
+		} else {
+			perm.UnitsMode[unit] = reduced
+		}
 	}
 	return perm, nil
 }
