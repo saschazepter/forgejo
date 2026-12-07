@@ -616,7 +616,7 @@ func MakeRequest(t testing.TB, rw *RequestWrapper, expectedStatus int) *httptest
 	req := rw.Request
 	recorder := httptest.NewRecorder()
 	if req.RemoteAddr == "" {
-		req.RemoteAddr = "test-mock:12345"
+		req.RemoteAddr = "192.0.2.5:12345"
 	}
 	testWebRoutes.ServeHTTP(recorder, req)
 	if expectedStatus != NoExpectedStatus {

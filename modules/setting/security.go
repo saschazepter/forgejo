@@ -6,6 +6,7 @@ package setting
 import (
 	"encoding/base64"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -32,6 +33,7 @@ var (
 	ReverseProxyAuthFullName           string
 	ReverseProxyLimit                  int
 	ReverseProxyTrustedProxies         []string
+	ReverseProxyTrustedProxiesTester   *TrustedReverseProxy
 	MinPasswordLength                  int
 	ImportLocalPaths                   bool
 	DisableGitHooks                    bool
@@ -456,6 +458,19 @@ func loadSecurityFrom(rootCfg ConfigProvider) {
 		ReverseProxyTrustedProxies = []string{"127.0.0.0/8", "::1/128"}
 	}
 
+	ReverseProxyTrustedProxiesTester = &TrustedReverseProxy{}
+	for _, n := range ReverseProxyTrustedProxies {
+		var err error
+		if !strings.Contains(n, "/") {
+			err = ReverseProxyTrustedProxiesTester.AddTrustedProxy(n)
+		} else {
+			err = ReverseProxyTrustedProxiesTester.AddTrustedNetwork(n)
+		}
+		if err != nil {
+			log.Fatal("An error occurred while processing REVERSE_PROXY_TRUSTED_PROXIES: %s", err)
+		}
+	}
+
 	MinPasswordLength = sec.Key("MIN_PASSWORD_LENGTH").MustInt(8)
 	ImportLocalPaths = sec.Key("IMPORT_LOCAL_PATHS").MustBool(false)
 	DisableGitHooks = sec.Key("DISABLE_GIT_HOOKS").MustBool(true)
@@ -536,4 +551,70 @@ func (r TwoFactorRequirementType) IsAll() bool {
 
 func (r TwoFactorRequirementType) IsAdmin() bool {
 	return r == AdminTwoFactorRequirement
+}
+
+// TrustedReverseProxy is a lightweight clone of chi-middleware/proxy's ForwardedHeadersOptions.  That structure has an
+// `isTrustedProxy` which is what we need here, but it's not public.
+type TrustedReverseProxy struct {
+	// TrustingAllProxies option sets to trust all proxies.
+	TrustingAllProxies bool
+	// KnownProxies represents addresses of trusted proxies.
+	TrustedProxies []net.IP
+	// TrustedNetworks represents addresses of trusted networks.
+	TrustedNetworks []*net.IPNet
+}
+
+// AddTrustedProxy adds proxy IP to trusted proxy list
+func (opts *TrustedReverseProxy) AddTrustedProxy(ip string) error {
+	// Special option to trust all proxies if IP address is set as wildcard
+	if ip == "*" {
+		opts.TrustingAllProxies = true
+		return nil
+	}
+
+	ipaddr := net.ParseIP(ip)
+	if ipaddr == nil {
+		return fmt.Errorf("unable to parse IP %q", ip)
+	}
+
+	opts.TrustedProxies = append(opts.TrustedProxies, ipaddr)
+	return nil
+}
+
+// AddTrustedNetwork adds network to trusted network list
+func (opts *TrustedReverseProxy) AddTrustedNetwork(cidr string) error {
+	_, netmask, err := net.ParseCIDR(cidr)
+	if err != nil {
+		return fmt.Errorf("unable to parse CIDR %q: %w", cidr, err)
+	} else if netmask == nil {
+		return fmt.Errorf("unable to parse CIDR %q", cidr)
+	}
+
+	opts.TrustedNetworks = append(opts.TrustedNetworks, netmask)
+	return nil
+}
+
+// Check an IP against the trusted proxy list
+func (opts *TrustedReverseProxy) IsTrustedProxy(ip net.IP) bool {
+	if opts.TrustingAllProxies {
+		return true
+	}
+
+	if ip == nil {
+		return false
+	}
+
+	for _, tip := range opts.TrustedProxies {
+		if tip.Equal(ip) {
+			return true
+		}
+	}
+
+	for _, tnet := range opts.TrustedNetworks {
+		if tnet.Contains(ip) {
+			return true
+		}
+	}
+
+	return false
 }
