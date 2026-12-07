@@ -11,6 +11,8 @@ import (
 
 	auth_model "forgejo.org/models/auth"
 	git_model "forgejo.org/models/git"
+	"forgejo.org/models/perm"
+	repo_model "forgejo.org/models/repo"
 	"forgejo.org/models/unittest"
 	"forgejo.org/modules/git"
 	api "forgejo.org/modules/structs"
@@ -217,6 +219,87 @@ func testAPIUpdateBranch(t *testing.T, ownerName, repoName, from, to string, exp
 		Name: to,
 	}).AddTokenAuth(token)
 	return MakeRequest(t, req, expectedHTTPStatus)
+}
+
+func TestAPIRenameBranchPermissions(t *testing.T) {
+	onApplicationRun(t, func(t *testing.T, _ *url.URL) {
+		repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1})
+
+		// user4 is a collaborator with write access.
+		ownerCtx := NewAPITestContext(t, "user2", "repo1", auth_model.AccessTokenScopeWriteRepository)
+		t.Run("AddWriteCollaborator", doAPIAddCollaborator(ownerCtx, "user4", perm.AccessModeWrite))
+		writerToken := getUserToken(t, "user4", auth_model.AccessTokenScopeWriteRepository)
+
+		renameBranch := func(t *testing.T, token, from, to string, expectedHTTPStatus int) *httptest.ResponseRecorder {
+			t.Helper()
+			req := NewRequestWithJSON(t, "PATCH", "/api/v1/repos/user2/repo1/branches/"+from, &api.UpdateBranchRepoOption{
+				Name: to,
+			}).AddTokenAuth(token)
+			return MakeRequest(t, req, expectedHTTPStatus)
+		}
+
+		testAPICreateBranch(t, ownerCtx.Session, "user2", "repo1", "master", "unprotected-1", http.StatusCreated)
+		testAPICreateBranch(t, ownerCtx.Session, "user2", "repo1", "master", "unprotected-2", http.StatusCreated)
+		testAPICreateBranch(t, ownerCtx.Session, "user2", "repo1", "master", "protected-1", http.StatusCreated)
+
+		testAPICreateBranchProtection(t, "master", http.StatusCreated)
+		testAPIEditBranchProtection(t, "master", &api.BranchProtection{
+			EnablePush:             true,
+			EnablePushWhitelist:    true,
+			PushWhitelistUsernames: []string{"user2"},
+		}, http.StatusOK)
+		testAPICreateBranchProtection(t, "branch2", http.StatusCreated)
+		testAPICreateBranchProtection(t, "release/*", http.StatusCreated)
+		testAPICreateBranchProtection(t, "protected-*", http.StatusCreated)
+
+		t.Run("WriterCannotRenameProtectedDefaultBranch", func(t *testing.T) {
+			renameBranch(t, writerToken, "master", "main", http.StatusForbidden)
+
+			repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1})
+			assert.Equal(t, "master", repo.DefaultBranch)
+			unittest.AssertExistsAndLoadBean(t, &git_model.Branch{RepoID: repo.ID, Name: "master"})
+			unittest.AssertExistsAndLoadBean(t, &git_model.ProtectedBranch{RepoID: repo.ID, RuleName: "master"})
+			unittest.AssertNotExistsBean(t, &git_model.ProtectedBranch{RepoID: repo.ID, RuleName: "main"})
+		})
+
+		t.Run("WriterCannotRenameProtectedBranch", func(t *testing.T) {
+			renameBranch(t, writerToken, "branch2", "branch2-renamed", http.StatusForbidden)
+
+			unittest.AssertExistsAndLoadBean(t, &git_model.Branch{RepoID: repo.ID, Name: "branch2"})
+			unittest.AssertNotExistsBean(t, &git_model.Branch{RepoID: repo.ID, Name: "branch2-renamed"})
+			unittest.AssertExistsAndLoadBean(t, &git_model.ProtectedBranch{RepoID: repo.ID, RuleName: "branch2"})
+		})
+
+		t.Run("WriterCannotRenameIntoProtectedBranch", func(t *testing.T) {
+			renameBranch(t, writerToken, "unprotected-1", "release/1.0", http.StatusForbidden)
+
+			unittest.AssertExistsAndLoadBean(t, &git_model.Branch{RepoID: repo.ID, Name: "unprotected-1"})
+			unittest.AssertNotExistsBean(t, &git_model.Branch{RepoID: repo.ID, Name: "release/1.0"})
+		})
+
+		t.Run("WriterCanRenameUnprotectedBranch", func(t *testing.T) {
+			renameBranch(t, writerToken, "unprotected-2", "unprotected-2-renamed", http.StatusNoContent)
+
+			unittest.AssertExistsAndLoadBean(t, &git_model.Branch{RepoID: repo.ID, Name: "unprotected-2-renamed"})
+		})
+
+		t.Run("AdminCannotRenameBranchProtectedByPattern", func(t *testing.T) {
+			resp := renameBranch(t, ownerCtx.Token, "protected-1", "unprotected-3", http.StatusForbidden)
+			assert.Contains(t, resp.Body.String(), "branch protected")
+
+			unittest.AssertExistsAndLoadBean(t, &git_model.Branch{RepoID: repo.ID, Name: "protected-1"})
+			unittest.AssertNotExistsBean(t, &git_model.Branch{RepoID: repo.ID, Name: "unprotected-3"})
+		})
+
+		t.Run("AdminCanRenameProtectedDefaultBranch", func(t *testing.T) {
+			renameBranch(t, ownerCtx.Token, "master", "main", http.StatusNoContent)
+
+			repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1})
+			assert.Equal(t, "main", repo.DefaultBranch)
+			unittest.AssertExistsAndLoadBean(t, &git_model.ProtectedBranch{RepoID: repo.ID, RuleName: "main"})
+			unittest.AssertNotExistsBean(t, &git_model.ProtectedBranch{RepoID: repo.ID, RuleName: "master"})
+		})
+	})
 }
 
 func TestAPIBranchProtection(t *testing.T) {

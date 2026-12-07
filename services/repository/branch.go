@@ -365,7 +365,7 @@ func CreateNewBranchFromCommit(ctx context.Context, doer *user_model.User, repo 
 }
 
 // RenameBranch rename a branch
-func RenameBranch(ctx context.Context, repo *repo_model.Repository, doer *user_model.User, gitRepo *git.Repository, from, to string) (string, error) {
+func RenameBranch(ctx context.Context, repo *repo_model.Repository, doer *user_model.User, perm access.Permission, gitRepo *git.Repository, from, to string) (string, error) {
 	err := repo.MustNotBeArchived()
 	if err != nil {
 		return "", err
@@ -381,6 +381,28 @@ func RenameBranch(ctx context.Context, repo *repo_model.Repository, doer *user_m
 
 	if !gitRepo.IsBranchExist(from) {
 		return "from_not_exist", nil
+	}
+
+	if !perm.IsAdmin() {
+		if from == repo.DefaultBranch {
+			return "", util.NewPermissionDeniedErrorf("only repository admins can rename the default branch")
+		}
+
+		protectedBranch, err := git_model.GetProtectedBranchRuleByName(ctx, repo.ID, from)
+		if err != nil {
+			return "", err
+		}
+		if protectedBranch != nil {
+			return "", util.NewPermissionDeniedErrorf("only repository admins can rename a protected branch")
+		}
+	}
+
+	protectedBranch, err := git_model.GetFirstMatchProtectedBranchRule(ctx, repo.ID, to)
+	if err != nil {
+		return "", err
+	}
+	if protectedBranch != nil && !protectedBranch.CanUserPush(ctx, doer) {
+		return "", util.NewPermissionDeniedErrorf("not allowed to push to protected branch %s", to)
 	}
 
 	if err := git_model.RenameBranch(ctx, repo, from, to, func(ctx context.Context, isDefault bool) error {
