@@ -6,6 +6,7 @@ package project
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"forgejo.org/models/db"
 	project_model "forgejo.org/models/project"
@@ -76,6 +77,10 @@ func NewProject(
 	valid, err = validation.IsValid(ownerType)
 	if !valid {
 		return nil, err
+	}
+
+	if errs := validation.ValidateNotEmpty(strings.TrimSpace(form.Title), "Title"); len(errs) > 0 {
+		return nil, validation.ErrNotValid{Message: strings.Join(errs, "\n")}
 	}
 
 	res := &project_model.Project{
@@ -172,6 +177,9 @@ func CreateProject(ctx context.Context, project *project_model.Project) error {
 // UpdateProject Updates a Project in DB
 func UpdateProject(ctx context.Context, project *project_model.Project, updated *project_structs.CreateOrUpdateProjectOptions) error {
 	if updated.Title != "" {
+		if errs := validation.ValidateNotEmpty(strings.TrimSpace(updated.Title), "Title"); len(errs) > 0 {
+			return validation.ErrNotValid{Message: strings.Join(errs, "\n")}
+		}
 		project.Title = updated.Title
 	}
 

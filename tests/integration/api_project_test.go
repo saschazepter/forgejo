@@ -1460,6 +1460,30 @@ func TestProjectAPICRUD(t *testing.T) {
 				assert.Equal(t, isClosed(projOpts.Status), p.IsClosed)
 			})
 
+			// Empty or whitespace-only titles are rejected
+			t.Run("Reject empty or whitespace title", func(t *testing.T) {
+				defer tests.PrintCurrentTest(t)()
+
+				for _, title := range []string{"", "   ", "\t\n"} {
+					projOpts := api.CreateOrUpdateProjectOptions{
+						Title:        title,
+						TemplateType: project_module.APITemplateTypeNone.String(),
+						CardType:     project_module.APICardTypeTextOnly.String(),
+					}
+					endpoint := tt.baseURL + "/projects"
+					jsonRequestWithAuth(t, writeToken, "POST", endpoint, http.StatusUnprocessableEntity, projOpts)
+				}
+
+				for _, title := range []string{"   ", "\t\n"} {
+					projOpts := api.CreateOrUpdateProjectOptions{Title: title}
+					endpoint := fmt.Sprintf("%s/projects/%d", tt.baseURL, project.ID)
+					jsonRequestWithAuth(t, writeToken, "PATCH", endpoint, http.StatusUnprocessableEntity, projOpts)
+				}
+
+				p := unittest.AssertExistsAndLoadBean(t, &project_model.Project{ID: project.ID})
+				assert.Equal(t, "Project 15", p.Title)
+			})
+
 			// List projects
 			t.Run("List projects", func(t *testing.T) {
 				defer tests.PrintCurrentTest(t)()

@@ -330,6 +330,22 @@ func TestNewProject(t *testing.T) {
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "Field APIOwnerType")
 	})
+
+	t.Run("empty or whitespace title", func(t *testing.T) {
+		for _, title := range []string{"", "   ", "\t\n"} {
+			opts := project_structs.CreateOrUpdateProjectOptions{
+				Title:        title,
+				Description:  "Test",
+				TemplateType: project_module.APITemplateTypeNone.String(),
+				CardType:     project_module.APICardTypeTextOnly.String(),
+			}
+
+			_, err := NewProject(&opts, user2, nilRepo, project_module.APIOwnerTypeIndividual)
+			require.Error(t, err, "title %q", title)
+			assert.True(t, validation.IsErrNotValid(err))
+			assert.ErrorContains(t, err, "Title")
+		}
+	})
 }
 
 func TestGetValidProjectColumnByID(t *testing.T) {
@@ -588,6 +604,21 @@ func TestUpdateProject(t *testing.T) {
 
 		project = unittest.AssertExistsAndLoadBean(t, project)
 		assert.False(t, project.IsClosed)
+	})
+
+	t.Run("update with whitespace or newline title", func(t *testing.T) {
+		for _, title := range []string{"   ", "\t\n"} {
+			updated := &project_structs.CreateOrUpdateProjectOptions{
+				Title: title,
+			}
+			err := UpdateProject(t.Context(), project, updated)
+			require.Error(t, err, "title %q", title)
+			assert.True(t, validation.IsErrNotValid(err))
+			require.ErrorContains(t, err, "Title")
+		}
+
+		project = unittest.AssertExistsAndLoadBean(t, project)
+		assert.Equal(t, projectTitle, project.Title)
 	})
 }
 
