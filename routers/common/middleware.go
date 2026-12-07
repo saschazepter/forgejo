@@ -54,6 +54,12 @@ func ProtocolMiddlewares() (handlers []any) {
 		})
 	})
 
+	// proxy.ForwardedHeaders rewrites a request's RemoteAddr to a value calculated from X-Forwarded-For.  Occasionally
+	// we need to know the real connection remote address (for reverse proxy authentication, for example).  The
+	// CaptureOriginalRemoteAddr middleware must occur before the proxy.ForwardedHeaders middleware, and it will store
+	// the original unaltered value.
+	handlers = append(handlers, middleware.CaptureOriginalRemoteAddr())
+
 	if setting.ReverseProxyLimit > 0 {
 		opt := proxy.NewForwardedHeadersOptions().
 			WithForwardLimit(setting.ReverseProxyLimit).
