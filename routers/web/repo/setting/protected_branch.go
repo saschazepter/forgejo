@@ -16,6 +16,7 @@ import (
 	"forgejo.org/models/perm"
 	access_model "forgejo.org/models/perm/access"
 	"forgejo.org/modules/base"
+	"forgejo.org/modules/util"
 	"forgejo.org/modules/web"
 	"forgejo.org/routers/web/repo"
 	"forgejo.org/services/context"
@@ -316,9 +317,9 @@ func RenameBranchPost(ctx *context.Context) {
 		return
 	}
 
-	msg, err := repository.RenameBranch(ctx, ctx.Repo.Repository, ctx.Doer, ctx.Repo.GitRepo, form.From, form.To)
+	msg, err := repository.RenameBranch(ctx, ctx.Repo.Repository, ctx.Doer, ctx.Repo.Permission, ctx.Repo.GitRepo, form.From, form.To)
 	if err != nil {
-		if errors.Is(err, git_model.ErrBranchIsProtected) {
+		if errors.Is(err, git_model.ErrBranchIsProtected) || errors.Is(err, util.ErrPermissionDenied) {
 			ctx.Flash.Error(ctx.Tr("repo.settings.rename_branch_failed_protected", form.To))
 			ctx.Redirect(fmt.Sprintf("%s/branches", ctx.Repo.RepoLink))
 		} else if git_model.IsErrBranchAlreadyExists(err) {
