@@ -15,7 +15,9 @@ import (
 	"forgejo.org/models/db"
 	git_model "forgejo.org/models/git"
 	issues_model "forgejo.org/models/issues"
+	access_model "forgejo.org/models/perm/access"
 	repo_model "forgejo.org/models/repo"
+	"forgejo.org/models/unit"
 	user_model "forgejo.org/models/user"
 	"forgejo.org/modules/base"
 	"forgejo.org/modules/container"
@@ -440,6 +442,30 @@ func PushToBaseRepo(ctx context.Context, pr *issues_model.PullRequest) (err erro
 		return err
 	}
 	baseRepoPath := pr.BaseRepo.RepoPath()
+
+	if err := pr.LoadIssue(ctx); err != nil {
+		log.Error("Unable to load issue for PR[%d] Error: %v", pr.ID, err)
+		return err
+	}
+	if err := pr.Issue.LoadPoster(ctx); err != nil {
+		log.Error("Unable to load issue poster for PR[%d] Error: %v", pr.ID, err)
+		return err
+	}
+	if pr.Issue.Poster == nil {
+		// PR poster is (ghost); no permission to keep updating its contents in the base repo.
+		log.Debug("PR[%d] is not updating its contents in the base repository because the poster is nil", pr.ID)
+		return nil
+	}
+
+	// Before we push the contents of the head repository into the base repository, ensure that the owner of the PR
+	// still has visibility into the head repository.
+	if perm, err := access_model.GetUserRepoPermission(ctx, pr.HeadRepo, pr.Issue.Poster); err != nil {
+		log.Error("Unable to load permissions for PR author to head repository for PR[%d] Error: %v", pr.ID, err)
+		return err
+	} else if !perm.CanRead(unit.TypeCode) {
+		log.Debug("PR[%d] is not updating its contents in the base repository because the poster does not have code read access to the head repository", pr.ID)
+		return nil
+	}
 
 	baseRepo, err := git.OpenRepository(ctx, baseRepoPath)
 	if err != nil {
