@@ -6,6 +6,7 @@ package asymkey
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -22,6 +23,12 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
+func skipIfKeyNotSupported(t *testing.T, key string) {
+	if _, _, _, _, err := ssh.ParseAuthorizedKey([]byte(key)); errors.Is(err, errors.ErrUnsupported) {
+		t.Skip("skipping because this build doesn't support this key type")
+	}
+}
+
 func Test_SSHParsePublicKey(t *testing.T) {
 	testCases := []struct {
 		name          string
@@ -37,10 +44,12 @@ func Test_SSHParsePublicKey(t *testing.T) {
 		{"ecdsa-sk", true, "ecdsa-sk", 256, "sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBGXEEzWmm1dxb+57RoK5KVCL0w2eNv9cqJX2AGGVlkFsVDhOXHzsadS3LTK4VlEbbrDMJdoti9yM8vclA8IeRacAAAAEc3NoOg== nocomment"},
 		{"ed25519-sk", true, "ed25519-sk", 256, "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIE7kM1R02+4ertDKGKEDcKG0s+2vyDDcIvceJ0Gqv5f1AAAABHNzaDo= nocomment"},
 		{"ed25519-cert-v01", true, "ed25519", 256, "ssh-ed25519-cert-v01@openssh.com AAAAIHNzaC1lZDI1NTE5LWNlcnQtdjAxQG9wZW5zc2guY29tAAAAIAlIAPlEj0mYQzQo8Ks0Nm/Ct8ceNkyJSf4DLuF5l7+5AAAAIEuWAoaBo2tT29/oMNnoDfdAPRCIdM2RGapKUhY4nDfLRgPQwfnRoc0AAAABAAAAcHZhdWx0LW9pZGMtNmRhYjdiZDgtNDg5YS00MDFkLTg3ZmItNjdjNTlhMDZkZDkxLTNjNTk2M2YyMGRmMDM3MDkyMzc1YmNiYmNiNzkxY2EyZWIxM2I0NGZhMzc2NTcwMWI0MjMwODU0MWFmNjhkNTgAAAALAAAAB2Zvcmdlam8AAAAAZ6/RUQAAAABn115vAAAAAAAAAAAAAAAAAAACFwAAAAdzc2gtcnNhAAAAAwEAAQAAAgEAySnM/TvD117GyKgOgMatDB2t+fCHORFaWVmH5SaadAzNJ2DfDAauRSLfnim1xdgAOMTzsPEEHH47zyYMjE85o2AiJxrfUBMw3O/7AbNc6+HyLr/txH4+vD9tWQknKnpVWM+3Z9wiHDcOdKRoXCmFZKJH1vxs16GNWjwbrfNiimv7Oi0fadgvTDKX603gpLTuVDXqs9eQFLCONptei86JYBAJqaHvg51k8YUCKt9WFqKAj7BJUWmrDvhv5VFMOsnZieJjqxkoxnpsQNlXfPzxK0vIpJofbYfWwscv/g9WZypHwO1ZR2PqzKm99YrSdr8w5256l0f44vsF0NSP0N7bDQEfYYnRGj8zWTYCBFD+uYF7AxIeaRUpZoTQO8MvCHOLMIDinNgEeCUvNA2v9zHl4BGq+PQjzUKAgJiKj0MZeiCDAmQ22g83ggQlB6BOrBb1fNa/S1cmTbGHQ2oAN358aqkmHVCBhPOyA2Rf65D2M2vzDlUdOsNDUIWAHk7GbwSNGDgcYfTWqtR5fTzp2MJovMh1dDUDXjOvojbhzjJtSy9+rzUYIv18aXdOitzVBgPMWdeVCZFZv4OKF+5MiqxQvedUvfiSjsdxZWLxyT1CJ88G3MzxNMS/Djm86T8h/Oa55bdvFtqpsLfvpIqq0pnXq1V/vF2j1MWwRB5z5Xh/HtEAAAIUAAAADHJzYS1zaGEyLTI1NgAAAgB2I2gzqemQl8/ETxtakALlm/2BpUcbhADcFWuoH6BCPnWHuTSwf3OayM6KXv1PQfL3YFRoi9Afrp8kVFL6DePsmKH+0BUEMz71sZ7v1ty7pwfzibItGnpTbQXhzbEiNYAFoz77rl7oaXF7pV6JNZhj3DVAB5gVA2oN5KRNVxijz+6uyuFJEw1HIl1C7GworvGwZcN7BThTEh3i72/Vntejy9Z8uGVjSFjS0rjRo2oXK1LKN0rVt66p3TmCWHouLkVnOTk0qrhLGlL2HVyo24OYHbkAAObD9b6aMDYlmluk6NsaiTKsSTsvMrbIbjtFQlh7nNyoPhZ0VMwaT1l10pDQ5uxWWZjKGIkz4xM1ZfpBszjJNPo+ivYQnTSjj9LwkbLAT9a/5LawSj80TGcLEMO+0eyPdJsP0wYmOVRFAZeRiBgwb3HrzcF6Wqr8icj1EjYkKSy9YFHGTnFBGknpdh3HGwghRXrCUwAnSM76db9pv4/qowT8LthtJ3dY5Epe0OJ1Tqm+q8bkGH4gB+7uqLSqM5pIHSKLp7lfHQBt1J6xa7H2saiweaWjU+QGTgQ2Lg+uUC5DXJrmm60CeFJ4BoGhUenDlgijbQpjH/l6330PbwefgjWtUK/pqaEA4lCoPyvJ+eF2DbYfPiAIBAFQnhVJJae4AH+XoCt29nb2j30ztg== nocomment"},
+		{"mldsa44-ed25519", false, "mldsa44-ed25519", 512, mldsa44Ed25519PublicKey},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
+			skipIfKeyNotSupported(t, tc.content)
 			t.Run("Native", func(t *testing.T) {
 				keyTypeN, lengthN, err := SSHNativeParsePublicKey(tc.content)
 				require.NoError(t, err)
@@ -126,6 +135,11 @@ AAAAC3NzaC1lZDI1NTE5AAAAICV0MGX/W9IvLA4FXpIuUcdDcbj5KX4syHgsTy7soVgf
 		require.NoError(t, err)
 	}
 	setting.SSH.MinimumKeySizeCheck = oldValue
+	t.Run("mldsa44-ed25519", func(t *testing.T) {
+		skipIfKeyNotSupported(t, mldsa44Ed25519PublicKey)
+		_, err := CheckPublicKeyString(mldsa44Ed25519PublicKey)
+		require.NoError(t, err)
+	})
 	for _, invalidKeys := range []struct {
 		content string
 	}{
@@ -180,10 +194,12 @@ func Test_calcFingerprint(t *testing.T) {
 		{"ecdsa-384", false, "SHA256:4qfJOgJDtUd8BrEjyVNdI8IgjiZKouztVde43aDhe1E", "ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBINmioV+XRX1Fm9Qk2ehHXJ2tfVxW30ypUWZw670Zyq5GQfBAH6xjygRsJ5wWsHXBsGYgFUXIHvMKVAG1tpw7s6ax9oA+dJOJ7tj+vhn8joFqT+sg3LYHgZkHrfqryRasQ== nocomment"},
 		{"ecdsa-sk", true, "SHA256:4wcIu4z+53gHc+db85OPfy8IydyNzPLCr6kHIs625LQ", "sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBGXEEzWmm1dxb+57RoK5KVCL0w2eNv9cqJX2AGGVlkFsVDhOXHzsadS3LTK4VlEbbrDMJdoti9yM8vclA8IeRacAAAAEc3NoOg== nocomment"},
 		{"ed25519-sk", true, "SHA256:RB4ku1OeWKN7fLMrjxz38DK0mp1BnOPBx4BItjTvJ0g", "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIE7kM1R02+4ertDKGKEDcKG0s+2vyDDcIvceJ0Gqv5f1AAAABHNzaDo= nocomment"},
+		{"mldsa44-ed25519", false, "SHA256:/ZANwyiczLF3eBtgGU0k3yQnP0A3P2CVeVfyZyuQ7aE", mldsa44Ed25519PublicKey},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
+			skipIfKeyNotSupported(t, tc.content)
 			t.Run("Native", func(t *testing.T) {
 				fpN, err := calcFingerprintNative(tc.content)
 				require.NoError(t, err)
@@ -298,6 +314,67 @@ AAAED7y4N/DsVnRQiBZNxEWdsJ9RmbranvtQ3X9jnb6gFed0HjnNEfE88W1pvBLdV3otv2
 `
 	ed25519PublicKey = `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEHjnNEfE88W1pvBLdV3otv28x760gdmPao3lVD5uAt9 test@rekor.dev
 `
+
+	// Generated with ssh-keygen -t mldsa44-ed25519
+	mldsa44Ed25519PrivateKey = `-----BEGIN OPENSSH PRIVATE KEY-----
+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
+-----END OPENSSH PRIVATE KEY-----
+`
+	mldsa44Ed25519PublicKey = "ssh-mldsa44-ed25519 AAAAE3NzaC1tbGRzYTQ0LWVkMjU1MTkAAAVAXXB4XU/ltvMGwexIy7Q8VmVK9/wWt+APBU/M2fD7Jt79tT1Upq+X7RyhWau0PRcOhE+u9N7gAyQpY7W65SSKqehxkQ91lmUFfcwM7WqxwDf1TCmg/3lKMKIxg5IY/kb9sR0s7cjuGDM24NQ+v6eblHJw0C+gEc4ne7uwYH+G3ZewjCVIAE4g75T9T41ttB27PmBEwQ9L988Lg2OUUUKZFMORgr8ePCh9jp7jreePvFzob+RdEqUu4DFYjRlI5+f7sDtmryDd23RoEAnRCAAeTA0Vm7glbOMsU+hmTxPGMBX67sH1jjU/EyF5duKW49qVU6jC7vUDDyz63JRPSQO6KQLoIMA/27OTrvShmU4eTB6SeHKufQKTVC5KAIbCOZKjxS1ShgNk9XqK3hugs70OqRx9asjpRhLQ/6q7WHxdaMS5ZLhi8oYN1+8aoxFZsJFv9t1sL6BcEk9wK2nF6VYVJJR/oTJSoh1EKo2QPKClB2KB71AAF9WH/jnJrqyJ2lRwFThadNEm9wTP7dvJwQAbpUUI4dmbbeN7OKy6jGGqkUNdLgK1oxsK/qcU1oqXw1Fej12q2WO1PNvxRtUOvhE5qdmoAC1kDYJivDI/+mELWeCmow7hTI3o1h/qvnzrjc2cFaXUe0fbJk4U76O9LXxsG6yo8rHXu2sKfwAaernpJ3tG73alZ583RzDnLZ7J17uZpS4+4NHg70n4rgaMBU4LL/3yfuUgIv/M/e89cazsA8uxBmZbJEYz5SMjDrYjWCrWfwk+69RSa8NTMb8Mg88fMYuvf3qbwXjZoPiMAfdf5KhjMtwjVQ4eVMHJJPRHJCFsnBwhOkYBNFNrB7PdNjTG65ulUiZ/u/5DYcIsVfd/gy8G88KAd7ieojNc4f3voJ/Eh4XAmN5T5bpKPgobQjtUCQlN7mKNMsvbhxW0jPHY+O5NvdsndivBl/0oLYoJucdCabz93xclIMLLCftg/UDWJJKKlRwYDhyXmdC4v75bbjX2VTRNxF/0KsIK/cS0+feXllq5F+OlxEBzuVIvoAhKbSRXWKxX2MX5pNP7/Cr2XXCaRtgvRlEkOkmljExy1wxZfLQ8hUyA2lSvKW5RoN9tPmbBH5GCQl9hVANNlNju+Mm0VXhAsP/daLsbsttHBssPwm6gvpYUM2iW5Ut7+BV17tKOmK3ZDmgrdtYlEJDFdpnliHf555BJCeo2sQ9YNkaUrMtbkoE4uJVpczZ8mRvFz9EJMf33uO5ivLyD+ofaOZcJQyv3k+fIVuyld/uEJEm+ykEAo3lYbHnlQinZ7S6Jrgp/OkWZKfB5YNXrm9799Y02Uu4k33NPSgDvuQiwxIg5EaZP1qCvzH8F5IXZtPkJRomZ/uCfQanoc8N8Uc7eWrruxf6cK8j+QCDCPBnsim2RuH1u8sDy2TPD7oRUaL1MX9FtGuv01B2G7+V0uGx5grLPQga68Af2vF84+/fyId2VtRhor39thF6t7mvNkqyH0LDXg7wcRdnNbxUXPU/6sq2cDKFAfjCGrY5rpLHQf8tUHVnx20jZNd1MBvkp3cvz93crstIqx5Dm5rNqv+A7/4Sb8hPjxXpR0/HwmaYUiiQ7j2+Q3Pdw44TzlWh4nUvj9iSjdHChCIPAeJnlxlq1Khfj0uw3cmv7MOifrWVQkl8x3njofcrC3cjQV54aV4Q11zmEiWs+au+4d54Tel6vztA7l23fstpOT+ekUA+Aqk0QDvHbwCPK5/Md4D6s+Vkapl2Pt8v9tsapG/TrvicDH4paaV7XEUuTwW/E05aXRetF nocomment"
 )
 
 func TestFromOpenSSH(t *testing.T) {
@@ -316,12 +393,18 @@ func TestFromOpenSSH(t *testing.T) {
 			pub:  ed25519PublicKey,
 			priv: ed25519PrivateKey,
 		},
+		{
+			name: "mldsa44-ed25519",
+			pub:  mldsa44Ed25519PublicKey,
+			priv: mldsa44Ed25519PrivateKey,
+		},
 	} {
 		if _, err := exec.LookPath("ssh-keygen"); err != nil {
 			t.Skip("skip TestFromOpenSSH: missing ssh-keygen in PATH")
 		}
 		t.Run(tt.name, func(t *testing.T) {
 			tt := tt
+			skipIfKeyNotSupported(t, tt.pub)
 
 			// Test that a signature from the cli can validate here.
 			td := t.TempDir()
@@ -372,12 +455,18 @@ func TestToOpenSSH(t *testing.T) {
 			pub:  ed25519PublicKey,
 			priv: ed25519PrivateKey,
 		},
+		{
+			name: "mldsa44-ed25519",
+			pub:  mldsa44Ed25519PublicKey,
+			priv: mldsa44Ed25519PrivateKey,
+		},
 	} {
 		if _, err := exec.LookPath("ssh-keygen"); err != nil {
 			t.Skip("skip TestToOpenSSH: missing ssh-keygen in PATH")
 		}
 		t.Run(tt.name, func(t *testing.T) {
 			tt := tt
+			skipIfKeyNotSupported(t, tt.pub)
 			// Test that a signature from here can validate in the CLI.
 			td := t.TempDir()
 
@@ -435,9 +524,15 @@ func TestRoundTrip(t *testing.T) {
 			pub:  ed25519PublicKey,
 			priv: ed25519PrivateKey,
 		},
+		{
+			name: "mldsa44-ed25519",
+			pub:  mldsa44Ed25519PublicKey,
+			priv: mldsa44Ed25519PrivateKey,
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			tt := tt
+			skipIfKeyNotSupported(t, tt.pub)
 			sig, err := sshsig.Sign([]byte(tt.priv), bytes.NewReader(data), "file")
 			if err != nil {
 				t.Fatal(err)
