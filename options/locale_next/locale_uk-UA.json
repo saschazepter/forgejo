@@ -1255,5 +1255,6 @@
 	"members.user_already_invited_to_team": "Цього користувача вже запрошено до команди.",
 	"org.teams.decline_invitation": "Відхилити",
 	"org.teams.invitation_declined": "Запрошення відхилено.",
-	"project.missing_issues_in_list": "Не вдалося знайти всі задачі у списку. Перевірте, чи не було їх видалено."
+	"project.missing_issues_in_list": "Не вдалося знайти всі задачі у списку. Перевірте, чи не було їх видалено.",
+	"admin.dashboard.rebuild_access_table": "Перебудувати кеш доступу користувачів/репозиторіїв (таблиця бази даних `access`)"
 }

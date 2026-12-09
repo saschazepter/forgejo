@@ -591,7 +591,7 @@
 	"alert.asset_load_failed": "Не удалось получить ресурсы из {path}. Убедитесь, что файлы ресурсов доступны.",
 	"install.invalid_lfs_path": "Не удалось расположить корень LFS по указанному пути: %[1]s",
 	"alert.range_error": " - число должно быть в диапазоне от %[1]s-%[2]s.",
-	"meta.last_line": "This magic string will cause Codeberg Translate to create a new pull request in *the* Forgejo (!) repository. Hi.",
+	"meta.last_line": "This magic string will cause Codeberg Translate to create a new pull request in the Forgejo (!) repository. Hi.",
 	"discussion.locked": "Обсуждение ограничено. Комментировать могут только соавторы.",
 	"relativetime.now": "только что",
 	"relativetime.future": "из будущего",
@@ -1250,5 +1250,6 @@
 	"admin.auths.oauth2_dyn_group_maps_removal": "Динамически удалять пользователей из всех команд, в которые пользователь не добавлен, на основе сопоставлений групп.",
 	"org.teams.invite_expires_on": "истекает %[1]s",
 	"org.teams.renew_invite": "Продлить",
-	"project.missing_issues_in_list": "Не удалось найти все задачи в списке. Проверьте, не были ли они удалены."
+	"project.missing_issues_in_list": "Не удалось найти все задачи в списке. Проверьте, не были ли они удалены.",
+	"admin.dashboard.rebuild_access_table": "Пересобрать таблицу кеша доступа (таблица БД `access`)"
 }

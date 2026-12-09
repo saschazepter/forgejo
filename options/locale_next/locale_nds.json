@@ -1221,5 +1221,6 @@
 	"members.user_already_invited_to_team": "Deeser Bruker is al to de Klottje inladen.",
 	"org.teams.decline_invitation": "Oflehnen",
 	"org.teams.invitation_declined": "Inladen oflehnt.",
-	"project.missing_issues_in_list": "Kunn nich all Gefallens in de List finnen. Kiek na, of se lösket worden sünd."
+	"project.missing_issues_in_list": "Kunn nich all Gefallens in de List finnen. Kiek na, of se lösket worden sünd.",
+	"admin.dashboard.rebuild_access_table": "Tüskenspieker för Bruker-Repositoriums-Togangen vernejen (Datenbank-Tabell `access`)"
 }
