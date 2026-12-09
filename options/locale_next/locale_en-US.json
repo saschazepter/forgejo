@@ -608,6 +608,7 @@
 	"admin.config.global_2fa_requirement.admin": "Administrators",
 	"settings.visibility.description": "Profile visibility affects others' ability to access your non-private repositories. <a href=\"%s\" target=\"_blank\">Learn more</a>.",
 	"settings.profile.dotprofile.hint": "Advanced profile customization, including verification links, can be achieved with the <code>%s</code> repository. <a href=\"%s\" target=\"_blank\">Learn more</a>.",
+	"settings.profile.pronouns.hint": "Tell others how to refer to you in the third person, where applicable. <a href=\"%s\" target=\"_blank\">Learn more</a>.",
 	"settings.twofa_unroll_unavailable": "Two-factor authentication is required for your account and cannot be disabled.",
 	"settings.twofa_reenroll": "Re-enroll two-factor authentication",
 	"settings.twofa_reenroll.description": "Re-enroll your two-factor authentication",
@@ -1320,5 +1321,7 @@
 	"settings.sessions_sign_out_desc": "All browsers and devices (including this one) will be signed out. Continue?",
 	"settings.is_bot": "Bot account",
 	"settings.is_bot.description": "Display a \"bot\" label on the account.",
+	"name_with_pronouns.plain": "%[1]s (%[2]s)",
+	"name_with_pronouns.link": "<a class=\"%[1]s\" href=\"%[2]s\">%[3]s</a> <span class=\"%[4]s\">(%[5]s)</span>",
 	"meta.last_line": "Thank you for translating Forgejo! This line isn't seen by the users but it serves other purposes in the translation management. You can place a fun fact in the translation instead of translating it."
 }

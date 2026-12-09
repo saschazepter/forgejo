@@ -2,7 +2,12 @@
 	<a class="author text black tw-font-semibold muted"
 		data-tooltip-content="{{ctx.Locale.Tr "user.ghost.tooltip"}}">Ghost</a>
 {{else}}
+	{{$pronouns := .GetPronouns ctx.Data.IsSigned}}
+	{{if and (gt .ID 0) $pronouns}}
+	{{ctx.Locale.Tr "name_with_pronouns.link" "author text black tw-font-semibold muted" .HomeLink .GetDisplayName "pronouns" $pronouns}}
+	{{else}}
 	<a class="author text black tw-font-semibold muted"{{if gt .ID 0}} href="{{.HomeLink}}"{{end}}>{{.GetDisplayName}}</a>
+	{{end}}
 	{{if .IsBot}}
 		<span class="ui label tw-p-1 tw-align-baseline">{{ctx.Locale.Tr "admin.users.bot"}}</span>
 	{{end}}

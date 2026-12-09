@@ -37,6 +37,7 @@
 								<option value="{{.}}"></option>
 							{{end}}
 						</datalist>
+						<span class="help">{{ctx.Locale.Tr "settings.profile.pronouns.hint" (AppDocsURL "user/collaboration/profile/")}}</span>
 					</label>
 
 					<label {{if .Err_Biography}}class="field error"{{end}}>
