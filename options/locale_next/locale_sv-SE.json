@@ -1221,5 +1221,6 @@
 	"members.user_already_invited_to_team": "Den här användaren är redan inbjuden till laget.",
 	"org.teams.decline_invitation": "Avböj",
 	"org.teams.invitation_declined": "Inbjudan avböjd.",
-	"project.missing_issues_in_list": "Kunde inte hitta alla ärenden i listan. Kontrollera om de har tagits bort."
+	"project.missing_issues_in_list": "Kunde inte hitta alla ärenden i listan. Kontrollera om de har tagits bort.",
+	"admin.dashboard.rebuild_access_table": "Bygg om användare/kodförråd åtkomst cache (databas tabell `access`)"
 }

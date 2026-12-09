@@ -1255,5 +1255,6 @@
 	"members.user_already_invited_to_team": "Este usuario ya está invitado al equipo.",
 	"org.teams.decline_invitation": "Rechazar",
 	"org.teams.invitation_declined": "Invitación rechazada.",
-	"project.missing_issues_in_list": "No se pudieron encontrar todos los problemas en la lista. Comprueba si han sido eliminados."
+	"project.missing_issues_in_list": "No se pudieron encontrar todos los problemas en la lista. Comprueba si han sido eliminados.",
+	"admin.dashboard.rebuild_access_table": "Actualizar caché de permisos de usuarios y repositorios (tabla de base de datos `access`)"
 }

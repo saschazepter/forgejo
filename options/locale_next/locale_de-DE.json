@@ -1074,8 +1074,8 @@
 	"repo.watch.releases": "Releases",
 	"repo.watch.releases.hint": "(nur E-Mail)",
 	"relativetime.duration.secs": {
-		"one": "%s Sekunde",
-		"other": "%s Sekunden"
+		"one": "%d Sekunde",
+		"other": "%d Sekunden"
 	},
 	"relativetime.duration.mins": {
 		"one": "%d Minute",
@@ -1107,14 +1107,14 @@
 	"packages.container.annotations": "Annotationen",
 	"repo.settings.lfs.last_update": "Letzte Aktualisierung",
 	"repo.settings.lfs.size": "Größe",
-	"actions.status.info.blocked": "Blockiert für %[1]s",
+	"actions.status.info.blocked": "Blockiert seit %[1]s",
 	"actions.status.info.cancelled": "Abgebrochen %[1]s nach %[2]s",
 	"actions.status.info.failure": "Fehlgeschlagen %[1]s nach %[2]s",
-	"actions.status.info.running": "Ausführen für %[1]s",
-	"actions.status.info.success": "%[1]s erfolgreich in %[2]s",
+	"actions.status.info.running": "Wird seit %[1]s ausgeführt",
+	"actions.status.info.success": "%[1]s erfolgreich nach %[2]s",
 	"actions.status.info.waiting": {
-		"one": "Auf %[1]s warten für einen Runner mit dem folgenden Label: %[2]s",
-		"other": "Auf %[1]s warten für einen Runner mit den folgenden Labels: %[2]s"
+		"one": "Auf einen Runner wartend seit %[1]s mit dem folgenden Label: %[2]s",
+		"other": "Auf einen Runner wartend seit %[1]s mit den folgenden Labels: %[2]s"
 	},
 	"actions.status.info.assigned_runner_link": "Zu Runner <a href=\"%[1]s\">%[2]s</a> zugewiesen (%[3]s)",
 	"actions.status.info.assigned_runner_no_link": "Zu Runner %[1]s zugewiesen (%[2]s)",

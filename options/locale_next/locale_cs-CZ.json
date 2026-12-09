@@ -1255,5 +1255,6 @@
 	"members.user_already_invited_to_team": "Tento uživatel již byl pozván do týmu.",
 	"org.teams.decline_invitation": "Odmítnout",
 	"org.teams.invitation_declined": "Pozvánka odmítnuta.",
-	"project.missing_issues_in_list": "Nepodařilo se nalézt všechny problémy v seznamu. Zkontrolujte, zda nebyly smazány."
+	"project.missing_issues_in_list": "Nepodařilo se nalézt všechny problémy v seznamu. Zkontrolujte, zda nebyly smazány.",
+	"admin.dashboard.rebuild_access_table": "Znovu sestavit přístupovou mezipaměť uživatele/repozitáře (tabulka `access` v databázi)"
 }
