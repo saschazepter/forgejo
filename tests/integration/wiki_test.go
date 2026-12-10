@@ -16,10 +16,12 @@ import (
 	"time"
 
 	auth_model "forgejo.org/models/auth"
+	issues_model "forgejo.org/models/issues"
 	unit_model "forgejo.org/models/unit"
 	"forgejo.org/models/unittest"
 	user_model "forgejo.org/models/user"
 	"forgejo.org/modules/git"
+	"forgejo.org/modules/gitrepo"
 	api "forgejo.org/modules/structs"
 	"forgejo.org/modules/util"
 	"forgejo.org/tests"
@@ -224,5 +226,67 @@ func Test_RepoWikiPages(t *testing.T) {
 		pagePath := strings.TrimPrefix(href, "/user2/repo1/wiki/")
 
 		assert.Equal(t, expectedPagePaths[i], pagePath)
+	})
+}
+
+func TestRepoWikiPushPRReferences(t *testing.T) {
+	onApplicationRun(t, func(t *testing.T, u *url.URL) {
+		owner := forgery.CreateUser(t, nil)
+		repo := forgery.CreateRepository(t, owner, &forgery.CreateRepositoryOptions{
+			Files: forgery.FilesInit{},
+		})
+		forgery.EnableRepoUnits(t, repo, unit_model.TypeWiki)
+
+		unittest.AssertCount(t, &issues_model.PullRequest{BaseRepoID: repo.ID}, 0)
+
+		session := loginUser(t, repo.Owner.Name)
+		token := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeWriteRepository)
+		urlStr := fmt.Sprintf("/api/v1/repos/%s/%s/wiki/new", repo.Owner.Name, repo.Name)
+		req := NewRequestWithJSON(t, "POST", urlStr, &api.CreateWikiPageOptions{
+			Title:         "Test Page",
+			ContentBase64: base64.StdEncoding.EncodeToString([]byte("# Test Page\n\nThis page has some content, initializing the wiki repo.\n")),
+			Message:       "",
+		}).AddTokenAuth(token)
+		MakeRequest(t, req, http.StatusCreated)
+
+		wikiURLOrig := repo.WikiCloneLink().HTTPS
+		wikiURL, err := url.Parse(wikiURLOrig)
+		require.NoError(t, err)
+		wikiURL.User = url.UserPassword(repo.Owner.Name, userPassword)
+
+		t.Logf("WikiCloneLink = %q", wikiURL.String())
+		dstPath := t.TempDir()
+		err = git.Clone(t.Context(), wikiURL.String(), dstPath, git.CloneRepoOptions{})
+		require.NoError(t, err)
+
+		require.NoError(t, os.WriteFile(filepath.Join(dstPath, "OtherFile.md"), []byte("This is a second file.\n"), 0o644))
+
+		_, _, err = git.NewCommand(t.Context(), "add", "OtherFile.md").RunStdString(&git.RunOpts{Dir: dstPath})
+		require.NoError(t, err)
+		_, _, err = git.NewCommand(t.Context(), "commit", "-m", "Add OtherFile.md").RunStdString(&git.RunOpts{Dir: dstPath})
+		require.NoError(t, err)
+
+		// git push to create an AGit PR on the wiki repo should not be acted upon creating a PR, nor should it cause an
+		// error -- it should just cause a meaningless refs/for/... ref in the wiki repo.  If wiki repos aren't exempt
+		// from proc-receive it will typically cause an error because we're pushing a ref for a commit that doesn't
+		// exist in the code repo, it only exists in the wiki repo.
+		cmd := git.NewCommand(t.Context())
+		_, credCleanup, err := cmd.AddAuthCredentialHelperForRemote(wikiURL.String())
+		require.NoError(t, err)
+		defer credCleanup()
+		cmd.AddArguments("push", "origin", "HEAD:refs/for/main/my-topic")
+		_, _, err = cmd.RunStdString(&git.RunOpts{Dir: dstPath})
+		require.NoError(t, err)
+
+		// sanity check that the ref was created in the wiki repo
+		repo.WikiPath()
+		wikiRepo, err := gitrepo.OpenWikiRepository(t.Context(), repo)
+		require.NoError(t, err)
+		defer wikiRepo.Close()
+		_, err = wikiRepo.GetRefCommitID("refs/for/main/my-topic")
+		require.NoError(t, err)
+
+		// impossible for a PR to be created since the ref doesn't exist in the target repo, but just double-check:
+		unittest.AssertCount(t, &issues_model.PullRequest{BaseRepoID: repo.ID}, 0)
 	})
 }
