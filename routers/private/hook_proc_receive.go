@@ -18,6 +18,23 @@ import (
 func HookProcReceive(ctx *app_context.PrivateContext) {
 	opts := web.GetForm(ctx).(*private.HookOptions)
 
+	// Pushes to owner/repo.wiki.git could trigger proc-receive if the references match any of the configured
+	// receive.procReceiveRefs.  Nothing in proc-receive is relevant for wiki repos.  Skip the agit/PR implementation
+	// and return fall-through for all the refs, allowing git's standard receive-pack handle it.
+	if opts.IsWiki {
+		results := make([]private.HookProcReceiveRefResult, 0, len(opts.OldCommitIDs))
+		for i := range opts.OldCommitIDs {
+			results = append(results, private.HookProcReceiveRefResult{
+				OriginalRef:  opts.RefFullNames[i],
+				IsNotMatched: true, // triggers fall-through
+			})
+		}
+		ctx.JSON(http.StatusOK, private.HookProcReceiveResult{
+			Results: results,
+		})
+		return
+	}
+
 	results, err := agit.ProcReceive(ctx, ctx.Repo.Repository, ctx.Repo.GitRepo, opts)
 	if err != nil {
 		if repo_model.IsErrUserDoesNotHaveAccessToRepo(err) {
