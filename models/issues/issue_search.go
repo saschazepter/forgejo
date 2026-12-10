@@ -16,6 +16,7 @@ import (
 	user_model "forgejo.org/models/user"
 	"forgejo.org/modules/container"
 	"forgejo.org/modules/optional"
+	"forgejo.org/modules/structs"
 
 	"code.forgejo.org/xorm/xorm"
 	"xorm.io/builder"
@@ -214,7 +215,9 @@ func applyRepoConditions(sess *xorm.Session, opts *IssuesOptions) {
 		}
 
 		subQuery := builder.Select("`repository`.id").From("repository").
-			Where(builder.Eq{"is_private": false})
+			Where(builder.Eq{"is_private": false}).
+			And(builder.In("owner_id", builder.Select("`user`.id").From("`user`").Where(builder.Eq{"`user`.visibility": structs.VisibleTypePublic})))
+
 		units := []unit.Type{unit.TypeIssues, unit.TypePullRequests}
 		if has, value := opts.IsPull.Get(); has {
 			if value {

@@ -7,6 +7,7 @@ package method
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"strings"
 
@@ -15,6 +16,7 @@ import (
 	"forgejo.org/modules/optional"
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/util"
+	"forgejo.org/modules/web/middleware"
 	"forgejo.org/services/auth"
 
 	gouuid "github.com/google/uuid"
@@ -106,6 +108,24 @@ func (r *ReverseProxy) getUserFromAuthEmail(req *http.Request) (*user_model.User
 // and failing that it will attempt to load it based on the email (see docs for getUserFromAuthEmail).
 // Returns nil if the headers are empty or the user is not found.
 func (r *ReverseProxy) Verify(req *http.Request, w http.ResponseWriter, sess auth.SessionStore) auth.MethodOutput {
+	remoteAddr, ok := middleware.OriginalRemoteAddr(req.Context())
+	if !ok {
+		return &auth.AuthenticationError{Error: fmt.Errorf("reverse proxy authentication internal error: the CaptureOriginalRemoteAddr HTTP middleware is missing on this request")}
+	}
+
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		return &auth.AuthenticationError{Error: fmt.Errorf("reverse proxy error: remote address %q could not be parsed: %w", remoteAddr, err)}
+	}
+
+	if setting.ReverseProxyTrustedProxiesTester == nil {
+		return &auth.AuthenticationError{Error: fmt.Errorf("reverse proxy settings not loaded")}
+	} else if ip := net.ParseIP(host); ip == nil {
+		return &auth.AuthenticationError{Error: fmt.Errorf("reverse proxy error: remote address %q could not be parsed as IP address", host)}
+	} else if !setting.ReverseProxyTrustedProxiesTester.IsTrustedProxy(ip) {
+		return &auth.AuthenticationNotAttempted{}
+	}
+
 	user, err := r.getUserFromAuthUser(req)
 	if err != nil && !errors.Is(err, util.ErrNotExist) {
 		return &auth.AuthenticationError{Error: fmt.Errorf("reverse proxy getUserFromAuthUser: %w", err)}
