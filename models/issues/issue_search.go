@@ -16,6 +16,7 @@ import (
 	user_model "forgejo.org/models/user"
 	"forgejo.org/modules/container"
 	"forgejo.org/modules/optional"
+	"forgejo.org/modules/structs"
 
 	"code.forgejo.org/xorm/xorm"
 	"xorm.io/builder"
@@ -212,7 +213,14 @@ func applyRepoConditions(sess *xorm.Session, opts *IssuesOptions) {
 		if opts.RepoCond == nil {
 			opts.RepoCond = builder.NewCond()
 		}
-		opts.RepoCond = opts.RepoCond.Or(builder.In("issue.repo_id", builder.Select("id").From("repository").Where(builder.Eq{"is_private": false})))
+		opts.RepoCond = opts.RepoCond.Or(
+			builder.In(
+				"issue.repo_id",
+				builder.Select("`repository`.id").From("repository").
+					Where(builder.Eq{"is_private": false}).
+					And(builder.In("owner_id", builder.Select("`user`.id").From("`user`").Where(builder.Eq{"`user`.visibility": structs.VisibleTypePublic}))),
+			),
+		)
 	}
 	if opts.RepoCond != nil {
 		sess.And(opts.RepoCond)

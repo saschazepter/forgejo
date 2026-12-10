@@ -5,15 +5,28 @@ package integration
 
 import (
 	"net/http"
+	"net/url"
+	"strings"
 	"testing"
+	"time"
 
 	"forgejo.org/models/db"
+	issues_model "forgejo.org/models/issues"
+	"forgejo.org/models/perm"
 	repo_model "forgejo.org/models/repo"
 	"forgejo.org/models/unit"
 	"forgejo.org/models/unittest"
 	user_model "forgejo.org/models/user"
+	"forgejo.org/modules/git"
+	"forgejo.org/modules/gitrepo"
+	repo_module "forgejo.org/modules/repository"
+	pull_service "forgejo.org/services/pull"
+	repo_service "forgejo.org/services/repository"
+	files_service "forgejo.org/services/repository/files"
 	"forgejo.org/tests"
+	"forgejo.org/tests/forgery"
 
+	gouuid "github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -239,5 +252,122 @@ func TestPullUrlHandling(t *testing.T) {
 		defer tests.PrintCurrentTest(t)()
 		req := NewRequest(t, "GET", "/user2/repo1/extra_text_pulls/5/content-history/overview")
 		MakeRequest(t, req, http.StatusNotFound)
+	})
+}
+
+func TestPullRequestRequiresHeadVisibility(t *testing.T) {
+	var origRepo *repo_model.Repository
+	var forkRepo *repo_model.Repository
+	var forkUser *user_model.User
+	var err error
+
+	makeChange := func(t *testing.T) string {
+		require.NoError(t, origRepo.LoadOwner(t.Context()))
+		resp, err := files_service.ChangeRepoFiles(git.DefaultContext, origRepo, origRepo.Owner, &files_service.ChangeRepoFilesOptions{
+			Files: []*files_service.ChangeRepoFile{
+				{
+					Operation:     "create",
+					TreePath:      gouuid.New().String(),
+					ContentReader: strings.NewReader("File contents"),
+				},
+			},
+			Message:   "Add File on branch main",
+			OldBranch: "main",
+			NewBranch: "main",
+			Author: &files_service.IdentityOptions{
+				Name:  origRepo.Owner.Name,
+				Email: origRepo.Owner.Email,
+			},
+			Committer: &files_service.IdentityOptions{
+				Name:  origRepo.Owner.Name,
+				Email: origRepo.Owner.Email,
+			},
+			Dates: &files_service.CommitDateOptions{
+				Author:    time.Now(),
+				Committer: time.Now(),
+			},
+		})
+		require.NoError(t, err)
+		return resp.Commit.SHA
+	}
+
+	onApplicationRun(t, func(t *testing.T, giteaURL *url.URL) {
+		origRepo = forgery.CreateRepository(t, nil, &forgery.CreateRepositoryOptions{
+			Files:     forgery.FilesInit{}, // ensure an initial commit is present
+			IsPrivate: true,
+		})
+
+		forkUser = unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
+
+		// Allow forkUser read access to the private origRepo:
+		require.NoError(t, repo_module.AddCollaborator(t.Context(), origRepo, forkUser))
+		require.NoError(t, repo_module.ChangeCollaborationAccessMode(t.Context(), origRepo, forkUser.ID, perm.AccessModeRead))
+
+		// Fork origRepo as user2:
+		forkRepo, err = repo_service.ForkRepositoryAndUpdates(t.Context(), forkUser, forkUser, repo_service.ForkRepoOptions{
+			BaseRepo:    origRepo,
+			Name:        "repo-pr-update",
+			Description: "desc",
+		})
+		require.NoError(t, err)
+		assert.NotNil(t, forkRepo)
+
+		// Create a pull request that would update the fork's `main` branch from the orig's `main` branch.  This makes
+		// the fork the base, and the orig the head of the PR.  The PR is a bit backwards from a normal process, but
+		// aside from being atypical this is permitted:
+		pullIssue := &issues_model.Issue{
+			RepoID:   forkRepo.ID,
+			Title:    "Pull OrigRepo:main into Fork:main",
+			PosterID: forkUser.ID,
+			Poster:   forkUser,
+			IsPull:   true,
+		}
+		pullRequest := &issues_model.PullRequest{
+			HeadRepoID:          origRepo.ID,
+			BaseRepoID:          forkRepo.ID,
+			HeadBranch:          "main",
+			BaseBranch:          "main",
+			HeadRepo:            origRepo,
+			BaseRepo:            forkRepo,
+			Type:                issues_model.PullRequestGitea,
+			AllowMaintainerEdit: true,
+		}
+		err = pull_service.NewPullRequest(git.DefaultContext, forkRepo, pullIssue, nil, nil, pullRequest, nil)
+		require.NoError(t, err)
+
+		// Now theoretically pushing to origRepo:main will update the pull request, and push the contents of the head
+		// (orig repo) into the fork:
+		origSHA1 := makeChange(t)
+		// Note: Forgejo's TestPullRequest is async and doesn't use a queue, so we need Eventually...
+		testPullRequestStart := time.Now()
+		require.EventuallyWithT(t, func(t *assert.CollectT) {
+			forkGitRepo, err := gitrepo.OpenRepository(git.DefaultContext, forkRepo)
+			require.NoError(t, err)
+			defer forkGitRepo.Close()
+			sha, err := forkGitRepo.GetRefCommitID(pullRequest.GetGitRefName())
+			require.NoError(t, err)
+			assert.Equal(t, origSHA1, sha)
+		}, 10*time.Second, 50*time.Millisecond)
+		testPullRequestEnd := time.Now()
+
+		// But if forkUser, the creator of pullRequest, loses read access to origRepo...
+		require.NoError(t, repo_module.DeleteCollaboration(t.Context(), origRepo, forkUser.ID))
+
+		// Then an update to origRepo:main should no longer appear in the fork repository or the PR from origRepo:main to fork:main.
+		origSHA2 := makeChange(t)
+		// Note: Forgejo's TestPullRequest is async and doesn't use a queue, and we're trying to prove a negative
+		// impact, so we need to wait a reasonable amount of time that TestPullRequest usually takes and then ensure
+		// nothing occurred.  We wait 2x the time it took to pass earlier.  Typically this is just a few ms anyway.
+		duration := testPullRequestEnd.Sub(testPullRequestStart) * 2
+		t.Logf("waiting %s", duration.String())
+		time.Sleep(duration)
+		func() {
+			forkGitRepo, err := gitrepo.OpenRepository(git.DefaultContext, forkRepo)
+			require.NoError(t, err)
+			defer forkGitRepo.Close()
+			sha, err := forkGitRepo.GetRefCommitID(pullRequest.GetGitRefName())
+			require.NoError(t, err)
+			assert.Equal(t, origSHA1, sha, "especially must not be origSHA2, which is %q", origSHA2)
+		}()
 	})
 }
