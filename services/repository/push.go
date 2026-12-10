@@ -272,7 +272,7 @@ func pushUpdates(optsList []*repo_module.PushUpdateOptions) error {
 				}
 			}
 
-			// Even if user delete a branch on a repository which he didn't watch, he will be watch that.
+			// Even if a user deletes a branch in a repository they weren't watching, they will start watching it.
 			if err = repo_model.WatchIfAutoWatchOnChanges(ctx, opts.PusherID, repo.ID); err != nil {
 				log.Warn("Fail to perform auto watch on user %v for repo %v: %v", opts.PusherID, repo.ID, err)
 			}

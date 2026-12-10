@@ -58,7 +58,7 @@ func TestAccessLevel(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, perm_model.AccessModeNone, level)
 
-	// ... unless he's a collaborator
+	// ... unless they are a collaborator
 	level, err = access_model.AccessLevel(db.DefaultContext, user29, repo4)
 	require.NoError(t, err)
 	assert.Equal(t, perm_model.AccessModeWrite, level)

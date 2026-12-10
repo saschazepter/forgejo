@@ -142,7 +142,7 @@ func TestPullView_SelfReviewNotification(t *testing.T) {
 		testAssignReviewer(t, user1Session, user2.Name, repo.Name, issueID, "1", http.StatusOK)
 
 		// both user notification should keep the same notification count since
-		// user2 added itself as reviewer.
+		// user2 added themself as reviewer.
 		notificationCount := getUserNotificationCount(t, user1Session)
 		assert.Equal(t, oldUser1NotificationCount, notificationCount)
 

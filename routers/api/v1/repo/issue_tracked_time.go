@@ -360,7 +360,7 @@ func DeleteTime(ctx *context.APIContext) {
 	}
 
 	if !ctx.IsUserSiteAdmin() && time.UserID != ctx.Doer().ID {
-		// Only Admin and User itself can delete their time
+		// Only Admin and User themself can delete their time
 		ctx.Status(http.StatusForbidden)
 		return
 	}

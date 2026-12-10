@@ -31,7 +31,7 @@ func TestDeleteNotPassedAssignee(t *testing.T) {
 	user1, err := user_model.GetUserByID(db.DefaultContext, 1) // This user is already assigned (see the definition in fixtures), so running  UpdateAssignee should unassign him
 	require.NoError(t, err)
 
-	// Check if he got removed
+	// Check if they got removed
 	isAssigned, err := issues_model.IsUserAssignedToIssue(db.DefaultContext, issue, user1)
 	require.NoError(t, err)
 	assert.True(t, isAssigned)

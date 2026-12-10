@@ -625,7 +625,7 @@ func RepoAssignment(ctx *Context) context.CancelFunc {
 	ctx.Data["UserAndOrgForks"] = userAndOrgForks
 
 	// canSignedUserFork is true if the current user doesn't have a fork of this repo yet or
-	// if he owns an org that doesn't have a fork of this repo yet
+	// if they own an org that doesn't have a fork of this repo yet
 	// If multiple forks are available or if the user can fork to another account, but there is already a fork: open selection dialog
 	ctx.Data["ShowForkModal"] = len(userAndOrgForks) > 1 || (canSignedUserFork && len(userAndOrgForks) > 0)
 

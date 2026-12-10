@@ -550,7 +550,7 @@ func DeletePullReview(ctx *context.APIContext) {
 		return
 	}
 	if !ctx.IsUserSiteAdmin() && ctx.Doer().ID != review.ReviewerID {
-		ctx.Error(http.StatusForbidden, "only admin and user itself can delete a review", nil)
+		ctx.Error(http.StatusForbidden, "only admin and user themself can delete a review", nil)
 		return
 	}
 

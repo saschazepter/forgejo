@@ -22,7 +22,7 @@ func ToNotificationThread(ctx context.Context, n *activities_model.Notification)
 		URL:       n.APIURL(),
 	}
 
-	// since user only get notifications when he has access to use minimal access mode
+	// since users only get notifications when they have at least minimal access
 	if n.Repository != nil {
 		result.Repository = ToRepo(ctx, n.Repository, access_model.Permission{AccessMode: perm.AccessModeRead})
 

@@ -41,7 +41,7 @@ func TestUpdateAssignee(t *testing.T) {
 	_, _, err = issues_model.ToggleIssueAssignee(db.DefaultContext, issue, &user_model.User{ID: 1}, user1.ID)
 	require.NoError(t, err)
 
-	// Check if he got removed
+	// Check if they got removed
 	isAssigned, err := issues_model.IsUserAssignedToIssue(db.DefaultContext, issue, user1)
 	require.NoError(t, err)
 	assert.False(t, isAssigned)

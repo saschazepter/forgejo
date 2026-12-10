@@ -61,7 +61,7 @@ func TestUserOrgs(t *testing.T) {
 		},
 	}, orgs)
 
-	// user itself should get it's org's he is a member of
+	// users should see all org that they are member of
 	orgs = getUserOrgs(t, privateMemberUsername, privateMemberUsername)
 	assert.Len(t, orgs, 1)
 

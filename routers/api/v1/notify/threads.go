@@ -113,7 +113,7 @@ func getThread(ctx *context.APIContext) *activities_model.Notification {
 		return nil
 	}
 	if n.UserID != ctx.Doer().ID && !ctx.IsUserSiteAdmin() {
-		ctx.Error(http.StatusForbidden, "GetNotificationByID", fmt.Errorf("only user itself and admin are allowed to read/change this thread %d", n.ID))
+		ctx.Error(http.StatusForbidden, "GetNotificationByID", fmt.Errorf("only the user themself or an admin can read or change this thread %d", n.ID))
 		return nil
 	}
 	return n

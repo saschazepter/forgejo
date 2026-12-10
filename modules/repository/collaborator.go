@@ -115,7 +115,7 @@ func DeleteCollaboration(ctx context.Context, repo *repo_model.Repository, uid i
 		return err
 	}
 
-	// Unassign a user from any issue (s)he has been assigned to in the repository
+	// Unassign the user from all issues they are assigned to in this repository
 	if err := models.ReconsiderRepoIssuesAssignee(ctx, repo, uid); err != nil {
 		return err
 	}

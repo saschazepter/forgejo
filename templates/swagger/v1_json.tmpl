@@ -13753,8 +13753,8 @@
           "201": {
             "description": "Successfully Subscribed"
           },
-          "304": {
-            "description": "User can only subscribe itself if he is no admin"
+          "403": {
+            "description": "The user tried to change another user's subscription but they are not a site admin"
           },
           "404": {
             "$ref": "#/responses/notFound"
@@ -13798,7 +13798,7 @@
           },
           {
             "type": "string",
-            "description": "user witch unsubscribe",
+            "description": "user to unsubscribe",
             "name": "user",
             "in": "path",
             "required": true
@@ -13811,8 +13811,8 @@
           "201": {
             "description": "Successfully Unsubscribed"
           },
-          "304": {
-            "description": "User can only subscribe itself if he is no admin"
+          "403": {
+            "description": "The user tried to change another user's subscription but they are not a site admin"
           },
           "404": {
             "$ref": "#/responses/notFound"
