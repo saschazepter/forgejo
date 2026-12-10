@@ -5,12 +5,16 @@
 package repository
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	repo_model "forgejo.org/models/repo"
 	"forgejo.org/models/unittest"
+	"forgejo.org/modules/git"
 	"forgejo.org/modules/json"
 	"forgejo.org/modules/log"
 	"forgejo.org/modules/test"
@@ -112,6 +116,46 @@ func TestRepository_ContributorsGraph(t *testing.T) {
 			},
 		}, data["total"])
 	})
+}
+
+func TestGetExtendedCommitStats(t *testing.T) {
+	repoPath := t.TempDir()
+	require.NoError(t, git.InitRepository(t.Context(), repoPath, false, git.Sha1ObjectFormat.Name()))
+	commit := func(message string, empty bool) {
+		t.Helper()
+		if !empty {
+			require.NoError(t, os.WriteFile(filepath.Join(repoPath, "file"), []byte(message), 0o644))
+			require.NoError(t, git.AddChanges(repoPath, true))
+		}
+		_, _, err := git.NewCommand(t.Context(), "commit", "--allow-empty").AddOptionFormat("--message=%s", message).RunStdString(&git.RunOpts{Dir: repoPath})
+		require.NoError(t, err)
+	}
+
+	// The trailers are more than the 64 KiB that a bufio.Scanner reads by default
+	commit("Many co-authors\n\n"+strings.Repeat("Co-authored-by: Jane Doe <jane@example.com>\n", 2000), false)
+	// Git prints no stats for an empty commit, the commit after it must not be lost
+	commit("Empty commit\n\nCo-authored-by: Jane Doe <jane@example.com>", true)
+	commit("Next commit", false)
+	commit("Last empty commit", true)
+
+	gitRepo, err := git.OpenRepository(t.Context(), repoPath)
+	require.NoError(t, err)
+	defer gitRepo.Close()
+
+	stats, err := getExtendedCommitStats(gitRepo, "HEAD")
+	require.NoError(t, err)
+	require.Len(t, stats, 4)
+	jane := &git.Signature{Name: "Jane Doe", Email: "jane@example.com"}
+	// git.ParseCoAuthors reads at most 100 co-authors of a commit
+	require.Len(t, stats[0].CoAuthors, 100)
+	for _, coAuthor := range stats[0].CoAuthors {
+		assert.Equal(t, jane, coAuthor)
+	}
+	assert.Equal(t, []*git.Signature{jane}, stats[1].CoAuthors)
+	assert.Zero(t, stats[1].Stats.Total)
+	assert.Empty(t, stats[2].CoAuthors)
+	assert.Positive(t, stats[2].Stats.Total)
+	assert.Zero(t, stats[3].Stats.Total)
 }
 
 func TestGetContributorStats(t *testing.T) {

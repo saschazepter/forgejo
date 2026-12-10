@@ -537,3 +537,95 @@ empty commit`
 	assert.Equal(t, "silverwind", commitFromReader.Author.Name)
 	assert.Equal(t, "silverwind", commitFromReader.Committer.Name)
 }
+
+func TestCommitCoAuthors(t *testing.T) {
+	testcases := []struct {
+		message   string
+		coAuthors []string
+	}{
+		{
+			message: "Fix the thing",
+		},
+		{
+			message:   "Fix the thing\n\nCo-authored-by: Jane Doe <jane@example.com>\n",
+			coAuthors: []string{"Jane Doe <jane@example.com>"},
+		},
+		{
+			message:   "Fix the thing\n\nSome details.\n\nSigned-off-by: Author <author@example.com>\nCo-Authored-By: Jane Doe <jane@example.com>\nco-authored-by: John <john@example.com>",
+			coAuthors: []string{"Jane Doe <jane@example.com>", "John <john@example.com>"},
+		},
+		{
+			// the author and duplicates are left out
+			message:   "Fix the thing\n\nCo-authored-by: Author <Author@example.com>\nCo-authored-by: Jane Doe <jane@example.com>\nCo-authored-by: Jane <jane@example.com>",
+			coAuthors: []string{"Jane Doe <jane@example.com>"},
+		},
+		{
+			// not a trailer
+			message: "Fix the thing\n\nCo-authored-by: Jane Doe <jane@example.com>\n\nSome details.",
+		},
+		{
+			message: "Co-authored-by: Jane Doe <jane@example.com>",
+		},
+		{
+			message: "Fix the thing\n\nCo-authored-by: Jane Doe\nCo-authored-by: <jane@example.com>",
+		},
+		{
+			// other text in the paragraph, Git reads no trailers from it
+			message: "Fix the thing\n\nThanks for the help.\nCo-authored-by: Jane Doe <jane@example.com>",
+		},
+		{
+			// unless it has a line that Git writes itself
+			message:   "Fix the thing\n\nThanks for the help.\nCo-authored-by: Jane Doe <jane@example.com>\n(cherry picked from commit 4a357436d925b5c974181ff12a994538ddc5a269)",
+			coAuthors: []string{"Jane Doe <jane@example.com>"},
+		},
+		{
+			// and not too much other text
+			message: "Fix the thing\n\nThanks\nfor\nall\nthe help.\nSigned-off-by: Jane Doe <jane@example.com>\nCo-authored-by: Jane Doe <jane@example.com>\nThanks\nfor\nthe help.",
+		},
+		{
+			// a trailer that is wrapped over two lines
+			message:   "Fix the thing\n\nCo-authored-by: Jane\n Doe <jane@example.com>",
+			coAuthors: []string{"Jane Doe <jane@example.com>"},
+		},
+		{
+			message:   "Fix the thing\r\n\r\nCo-authored-by: Jane Doe <jane@example.com>\r\n",
+			coAuthors: []string{"Jane Doe <jane@example.com>"},
+		},
+		{
+			// a line of spaces is a blank line
+			message:   "Fix the thing\n  \nCo-authored-by : Jane Doe <jane@example.com>",
+			coAuthors: []string{"Jane Doe <jane@example.com>"},
+		},
+		{
+			// Git skips a "Conflicts:" block and comment lines at the end
+			message:   "Fix the thing\n\nCo-authored-by: Jane Doe <jane@example.com>\n\nConflicts:\n\tfile.go\n\n# Conflicts:\n#\tfile.go\n",
+			coAuthors: []string{"Jane Doe <jane@example.com>"},
+		},
+	}
+
+	repoPath := t.TempDir()
+	require.NoError(t, InitRepository(t.Context(), repoPath, false, Sha1ObjectFormat.Name()))
+
+	for _, testcase := range testcases {
+		commit := &Commit{
+			Author:        &Signature{Name: "Author", Email: "author@example.com"},
+			CommitMessage: testcase.message,
+		}
+
+		var coAuthors []string
+		for _, coAuthor := range commit.CoAuthors() {
+			coAuthors = append(coAuthors, coAuthor.String())
+		}
+		assert.Equal(t, testcase.coAuthors, coAuthors)
+
+		// Git must find the same trailers, the contributor stats read them with Git
+		_, _, err := NewCommand(t.Context(), "commit", "--allow-empty", "--cleanup=verbatim").AddOptionFormat("--message=%s", testcase.message).RunStdString(&RunOpts{Dir: repoPath})
+		require.NoError(t, err)
+		stdout, _, err := NewCommand(t.Context(), "log", "-1", "--format=%(trailers:key=Co-authored-by,unfold)").RunStdString(&RunOpts{Dir: repoPath})
+		require.NoError(t, err)
+		assert.Equal(t, ParseCoAuthors(stdout), ParseCoAuthors(trailerBlock(testcase.message)), testcase.message)
+	}
+
+	trailers := strings.Repeat("Co-authored-by: Jane Doe <jane@example.com>\n", maxCoAuthors+1)
+	assert.Len(t, ParseCoAuthors(trailers), maxCoAuthors)
+}

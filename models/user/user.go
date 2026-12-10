@@ -1243,6 +1243,21 @@ func ValidateCommitWithEmail(ctx context.Context, c *git.Commit) *User {
 	return u
 }
 
+// GetCoAuthorUsers returns the users matching the co-authors of a commit, by co-author e-mail.
+func GetCoAuthorUsers(ctx context.Context, c *git.Commit) (map[string]*User, error) {
+	users := make(map[string]*User)
+	for _, coAuthor := range c.CoAuthors() {
+		u, err := GetUserByEmail(ctx, coAuthor.Email)
+		if IsErrUserNotExist(err) {
+			continue
+		} else if err != nil {
+			return nil, err
+		}
+		users[coAuthor.Email] = u
+	}
+	return users, nil
+}
+
 // ValidateCommitsWithEmails checks if authors' e-mails of commits are corresponding to users.
 func ValidateCommitsWithEmails(ctx context.Context, oldCommits []*git.Commit) []*UserCommit {
 	var (

@@ -709,6 +709,11 @@
 	"repo.commit.unavailable": "(unavailable)",
 	"repo.commit.unavailable.tooltip": "This commit is no longer present in the repository.",
 	"repo.commit.load_tags_failed": "Load tags failed because of internal error",
+	"repo.commits.n_authors": {
+		"one": "%d author",
+		"other": "%d authors"
+	},
+	"repo.diff.co_authored_by": "co-authored by",
 	"repo.file_raw.lfs_pointer": "Raw LFS Pointer",
 	"compare.branches.title": "Compare branches",
 	"compare.range-diff.title": "Compare commit sets",

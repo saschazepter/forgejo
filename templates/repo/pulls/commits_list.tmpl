@@ -18,13 +18,23 @@
 	<div class="commit">
 		<div class="author">
 			{{$userName := .Author.Name}}
+			{{$coAuthors := .CoAuthors}}
 			{{if .User}}
 				{{if and .User.FullName DefaultShowFullName}}
 					{{$userName = .User.FullName}}
 				{{end}}
-				{{ctx.AvatarUtils.Avatar .User 28}}<a class="muted author-name" href="{{.User.HomeLink}}">{{$userName}}</a>
+				<a href="{{.User.HomeLink}}">{{ctx.AvatarUtils.Avatar .User 28}}</a>
 			{{else}}
 				{{ctx.AvatarUtils.AvatarByEmail .Author.Email .Author.Name 28}}
+			{{end}}
+			{{if $coAuthors}}
+				<span class="author-name" data-tooltip-content="{{$userName}}{{range $coAuthors}}, {{.Name}}{{end}}">
+					{{$count := Eval (len $coAuthors) "+" 1}}
+					{{ctx.Locale.TrPluralString $count "repo.commits.n_authors" $count}}
+				</span>
+			{{else if .User}}
+				<a class="muted author-name" href="{{.User.HomeLink}}">{{$userName}}</a>
+			{{else}}
 				<span class="author-name">{{$userName}}</span>
 			{{end}}
 		</div>

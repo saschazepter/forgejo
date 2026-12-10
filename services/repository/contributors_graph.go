@@ -16,6 +16,7 @@ import (
 	"forgejo.org/models/avatars"
 	repo_model "forgejo.org/models/repo"
 	user_model "forgejo.org/models/user"
+	"forgejo.org/modules/container"
 	"forgejo.org/modules/git"
 	"forgejo.org/modules/gitrepo"
 	"forgejo.org/modules/graceful"
@@ -55,8 +56,9 @@ type ContributorData struct {
 
 // ExtendedCommitStats contains information for commit stats with author data
 type ExtendedCommitStats struct {
-	Author *api.CommitUser  `json:"author"`
-	Stats  *api.CommitStats `json:"stats"`
+	Author    *api.CommitUser  `json:"author"`
+	CoAuthors []*git.Signature `json:"co_authors"`
+	Stats     *api.CommitStats `json:"stats"`
 }
 
 const layout = time.DateOnly
@@ -133,7 +135,7 @@ func getExtendedCommitStats(repo *git.Repository, revision string /*, limit int 
 		_ = stdoutWriter.Close()
 	}()
 
-	gitCmd := git.NewCommand(repo.Ctx, "log", "--shortstat", "--no-merges", "--pretty=format:---%n%aN%n%aE%n%as", "--reverse")
+	gitCmd := git.NewCommand(repo.Ctx, "log", "--shortstat", "--no-merges", "--pretty=format:---%n%aN%n%aE%n%as%n%(trailers:key=Co-authored-by,unfold,separator=%x00)", "--reverse")
 	// AddOptionFormat("--max-count=%d", limit)
 	gitCmd.AddDynamicArguments(baseCommit.ID.String())
 
@@ -146,10 +148,13 @@ func getExtendedCommitStats(repo *git.Repository, revision string /*, limit int 
 		PipelineFunc: func(ctx context.Context, cancel context.CancelFunc) error {
 			_ = stdoutWriter.Close()
 			scanner := bufio.NewScanner(stdoutReader)
+			// The trailers of a commit are one line, it can be longer than the default limit of 64 KiB
+			scanner.Buffer(nil, 16*1024*1024)
 
-			for scanner.Scan() {
-				line := strings.TrimSpace(scanner.Text())
-				if line != "---" {
+			// atMarker is true when the "---" line of the next commit is read already
+			atMarker := false
+			for atMarker || scanner.Scan() {
+				if !atMarker && strings.TrimSpace(scanner.Text()) != "---" {
 					continue
 				}
 				scanner.Scan()
@@ -159,8 +164,12 @@ func getExtendedCommitStats(repo *git.Repository, revision string /*, limit int 
 				scanner.Scan()
 				date := strings.TrimSpace(scanner.Text())
 				scanner.Scan()
+				coAuthors := scanner.Text()
+				scanner.Scan()
 				stats := strings.TrimSpace(scanner.Text())
-				if authorName == "" || authorEmail == "" || date == "" || stats == "" {
+				// An empty commit has no line with stats: the next commit follows, or the end of the output
+				atMarker = stats == "---"
+				if authorName == "" || authorEmail == "" || date == "" {
 					// FIXME: find a better way to parse the output so that we will handle this properly
 					log.Warn("Something is wrong with git log output, skipping...")
 					log.Warn("authorName: %s,  authorEmail: %s,  date: %s,  stats: %s", authorName, authorEmail, date, stats)
@@ -192,12 +201,13 @@ func getExtendedCommitStats(repo *git.Repository, revision string /*, limit int 
 						},
 						Date: date,
 					},
-					Stats: &commitStats,
+					CoAuthors: git.ParseCoAuthors(strings.ReplaceAll(coAuthors, "\x00", "\n")),
+					Stats:     &commitStats,
 				}
 				extendedCommitStats = append(extendedCommitStats, res)
 			}
 			_ = stdoutReader.Close()
-			return nil
+			return scanner.Err()
 		},
 	})
 	if err != nil {
@@ -241,53 +251,11 @@ func generateContributorStats(done func(), cache cache.Cache, cacheKey string, r
 	total := contributorsCommitStats["total"]
 
 	for _, v := range extendedCommitStats {
-		userEmail := v.Author.Email
-		if len(userEmail) == 0 {
-			continue
-		}
-		u, _ := user_model.GetUserByEmail(ctx, userEmail)
-		if u != nil {
-			// update userEmail with user's primary email address so
-			// that different mail addresses will linked to same account
-			userEmail = u.GetEmail()
-		}
-		// duplicated logic
-		if _, ok := contributorsCommitStats[userEmail]; !ok {
-			if u == nil {
-				avatarLink := avatars.GenerateEmailAvatarFastLink(ctx, userEmail, 0)
-				if avatarLink == "" {
-					avatarLink = unknownUserAvatarLink
-				}
-				contributorsCommitStats[userEmail] = &ContributorData{
-					Name:       v.Author.Name,
-					AvatarLink: avatarLink,
-					Weeks:      make(map[int64]*WeekData),
-				}
-			} else {
-				contributorsCommitStats[userEmail] = &ContributorData{
-					Name:       u.DisplayName(),
-					Login:      u.LowerName,
-					AvatarLink: u.AvatarLinkWithSize(ctx, 0),
-					HomeLink:   u.HomeLink(),
-					Weeks:      make(map[int64]*WeekData),
-				}
-			}
-		}
-		// Update user statistics
-		user := contributorsCommitStats[userEmail]
 		startingOfWeek, _ := findLastSundayBeforeDate(v.Author.Date)
 
 		val, _ := time.Parse(layout, startingOfWeek)
 		week := val.UnixMilli()
 
-		if user.Weeks[week] == nil {
-			user.Weeks[week] = &WeekData{
-				Additions: 0,
-				Deletions: 0,
-				Commits:   0,
-				Week:      week,
-			}
-		}
 		if total.Weeks[week] == nil {
 			total.Weeks[week] = &WeekData{
 				Additions: 0,
@@ -296,10 +264,66 @@ func generateContributorStats(done func(), cache cache.Cache, cacheKey string, r
 				Week:      week,
 			}
 		}
-		user.Weeks[week].Additions += v.Stats.Additions
-		user.Weeks[week].Deletions += v.Stats.Deletions
-		user.Weeks[week].Commits++
-		user.TotalCommits++
+
+		// The author and the co-authors are each credited once per commit
+		credited := make(container.Set[string])
+		authors := append([]*git.Signature{{Name: v.Author.Name, Email: v.Author.Email}}, v.CoAuthors...)
+		for _, author := range authors {
+			userEmail := author.Email
+			// "total" is the key of the overall statistics
+			if len(userEmail) == 0 || userEmail == "total" {
+				continue
+			}
+			u, err := user_model.GetUserByEmail(ctx, userEmail)
+			if err != nil && !user_model.IsErrUserNotExist(err) {
+				log.Error("GetUserByEmail[repo=%q revision=%q]: %v", repo.FullName(), revision, err)
+			}
+			if u != nil {
+				// update userEmail with user's primary email address so
+				// that different mail addresses will linked to same account
+				userEmail = u.GetEmail()
+			}
+			if !credited.Add(strings.ToLower(userEmail)) {
+				continue
+			}
+			// duplicated logic
+			if _, ok := contributorsCommitStats[userEmail]; !ok {
+				if u == nil {
+					avatarLink := avatars.GenerateEmailAvatarFastLink(ctx, userEmail, 0)
+					if avatarLink == "" {
+						avatarLink = unknownUserAvatarLink
+					}
+					contributorsCommitStats[userEmail] = &ContributorData{
+						Name:       author.Name,
+						AvatarLink: avatarLink,
+						Weeks:      make(map[int64]*WeekData),
+					}
+				} else {
+					contributorsCommitStats[userEmail] = &ContributorData{
+						Name:       u.DisplayName(),
+						Login:      u.LowerName,
+						AvatarLink: u.AvatarLinkWithSize(ctx, 0),
+						HomeLink:   u.HomeLink(),
+						Weeks:      make(map[int64]*WeekData),
+					}
+				}
+			}
+			// Update user statistics
+			user := contributorsCommitStats[userEmail]
+
+			if user.Weeks[week] == nil {
+				user.Weeks[week] = &WeekData{
+					Additions: 0,
+					Deletions: 0,
+					Commits:   0,
+					Week:      week,
+				}
+			}
+			user.Weeks[week].Additions += v.Stats.Additions
+			user.Weeks[week].Deletions += v.Stats.Deletions
+			user.Weeks[week].Commits++
+			user.TotalCommits++
+		}
 
 		// Update overall statistics
 		total.Weeks[week].Additions += v.Stats.Additions

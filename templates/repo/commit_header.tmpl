@@ -135,9 +135,9 @@
 	{{template "repo/commit_load_branches_and_tags" .}}
 </div>
 <div class="ui attached segment tw-flex tw-items-center tw-justify-between tw-py-1 commit-header-row tw-flex-wrap {{$class}}">
-		<div class="tw-flex tw-items-center author">
+		<div class="tw-flex tw-items-center tw-flex-wrap author">
 			{{if .Author}}
-				{{ctx.AvatarUtils.Avatar .Author 28 "tw-mr-2"}}
+				<a href="{{.Author.HomeLink}}">{{ctx.AvatarUtils.Avatar .Author 28 "tw-mr-2"}}</a>
 				{{if .Author.FullName}}
 					<a href="{{.Author.HomeLink}}"><strong>{{.Author.FullName}}</strong></a>
 				{{else}}
@@ -148,11 +148,27 @@
 				<strong>{{.Commit.Author.Name}}</strong>
 			{{end}}
 			<span class="text grey tw-ml-2" id="authored-time">{{DateUtils.TimeSince .Commit.Author.When}}</span>
+			{{$hasCoAuthors := false}}
+			{{range .Commit.CoAuthors}}
+				{{$user := index $.CoAuthorUsers .Email}}
+				{{/* another e-mail address of the author is not a co-author */}}
+				{{if and $user $.Author (eq $user.ID $.Author.ID)}}{{continue}}{{end}}
+				{{if not $hasCoAuthors}}
+					{{$hasCoAuthors = true}}
+					<span class="tw-ml-2">•</span>
+					<span class="text grey tw-mx-2">{{ctx.Locale.Tr "repo.diff.co_authored_by"}}</span>
+				{{end}}
+				{{if $user}}
+					<a href="{{$user.HomeLink}}" data-tooltip-content="{{$user.DisplayName}}">{{ctx.AvatarUtils.Avatar $user 28 "tw-mr-1"}}</a>
+				{{else}}
+					<span role="img" aria-label="{{.Name}}" data-tooltip-content="{{.Name}}">{{ctx.AvatarUtils.AvatarByEmail .Email .Email 28 "tw-mr-1"}}</span>
+				{{end}}
+			{{end}}
 			{{if or (ne .Commit.Committer.Name .Commit.Author.Name) (ne .Commit.Committer.Email .Commit.Author.Email)}}
 				<span class="tw-ml-2">•</span>
 				<span class="text grey tw-mx-2">{{ctx.Locale.Tr "repo.diff.committed_by"}}</span>
 				{{if ne .Verification.CommittingUser.ID 0}}
-					{{ctx.AvatarUtils.Avatar .Verification.CommittingUser 28 "tw-mr-2"}}
+					<a href="{{.Verification.CommittingUser.HomeLink}}">{{ctx.AvatarUtils.Avatar .Verification.CommittingUser 28 "tw-mr-2"}}</a>
 					<a href="{{.Verification.CommittingUser.HomeLink}}"><strong>{{.Commit.Committer.Name}}</strong></a>
 				{{else}}
 					{{ctx.AvatarUtils.AvatarByEmail .Commit.Committer.Email .Commit.Committer.Name 28 "tw-mr-2"}}

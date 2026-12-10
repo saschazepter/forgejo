@@ -11,12 +11,27 @@ import (
 	"errors"
 	"io"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 
+	"forgejo.org/modules/container"
 	"forgejo.org/modules/log"
 	"forgejo.org/modules/util"
 	"forgejo.org/modules/util/donotpanic"
+)
+
+var (
+	// coAuthorPattern matches a "Co-authored-by: Name <email>" trailer.
+	coAuthorPattern = regexp.MustCompile(`(?im)^co-authored-by[ \t]*:[ \t]*([^\s<].*?)[ \t]*<(\S+)>\s*$`)
+	// trailerPattern matches the start of a "Key: value" trailer.
+	trailerPattern = regexp.MustCompile(`^[[:alnum:]-]+[ \t]*:`)
+	// lineEndPattern matches the white space at the end of a line, a carriage return too.
+	lineEndPattern = regexp.MustCompile(`[ \t\r]+\n`)
+	// foldPattern matches the line break inside a trailer that is wrapped over several lines.
+	foldPattern = regexp.MustCompile(`\n[ \t]+`)
+	// ignoredTailPattern matches what Git skips at the end of a message: comment lines and a "Conflicts:" block.
+	ignoredTailPattern = regexp.MustCompile(`(?:\n(?:#.*)?)*(?:\nConflicts:(?:\n(?:[#\t].*)?)*)?$`)
 )
 
 // Commit represents a git commit.
@@ -41,6 +56,71 @@ func (c *Commit) Message() string {
 // The string is forced to be valid UTF8
 func (c *Commit) Summary() string {
 	return strings.ToValidUTF8(strings.Split(strings.TrimSpace(c.CommitMessage), "\n")[0], "?")
+}
+
+// maxCoAuthors limits the work for one commit, every co-author is a user lookup and an avatar.
+const maxCoAuthors = 100
+
+// ParseCoAuthors returns the people listed in Co-authored-by trailers.
+func ParseCoAuthors(trailers string) []*Signature {
+	var coAuthors []*Signature
+	for _, match := range coAuthorPattern.FindAllStringSubmatch(trailers, maxCoAuthors) {
+		coAuthors = append(coAuthors, &Signature{Name: match[1], Email: match[2]})
+	}
+	return coAuthors
+}
+
+// trailerBlock returns the trailers of a commit message, one per line, or "" if it has none.
+// It follows the rules of Git, because the contributor stats get the trailers from Git: they
+// are the last paragraph, unless that is the subject. All of its lines must be trailers, or one
+// line is written by Git itself and there are at most three other lines per trailer.
+func trailerBlock(message string) string {
+	message = strings.TrimSpace(lineEndPattern.ReplaceAllString(message, "\n"))
+	message = ignoredTailPattern.ReplaceAllString(message, "")
+	i := strings.LastIndex(message, "\n\n")
+	if i == -1 {
+		return ""
+	}
+	block := message[i+2:]
+
+	trailers, others, byGit, inTrailer := 0, 0, false, false
+	for line := range strings.SplitSeq(block, "\n") {
+		switch {
+		case strings.HasPrefix(line, "Signed-off-by: "), strings.HasPrefix(line, "(cherry picked from commit "):
+			byGit = true
+			fallthrough
+		case trailerPattern.MatchString(line):
+			trailers++
+			inTrailer = true
+		case inTrailer && line != strings.TrimLeft(line, " \t"):
+			// the next line of a wrapped trailer
+			break
+		default:
+			others++
+			inTrailer = false
+		}
+	}
+	if byGit && trailers*3 >= others || trailers > 0 && others == 0 {
+		return foldPattern.ReplaceAllString(block, " ")
+	}
+	return ""
+}
+
+// CoAuthors returns co-authors of the commit.
+// The author and duplicates are left out (both are common in the messages of squashed commits).
+func (c *Commit) CoAuthors() []*Signature {
+	seen := make(container.Set[string])
+	if c.Author != nil {
+		seen.Add(strings.ToLower(c.Author.Email))
+	}
+
+	var coAuthors []*Signature
+	for _, coAuthor := range ParseCoAuthors(trailerBlock(c.CommitMessage)) {
+		if seen.Add(strings.ToLower(coAuthor.Email)) {
+			coAuthors = append(coAuthors, coAuthor)
+		}
+	}
+	return coAuthors
 }
 
 // ParentID returns oid of n-th parent (0-based index).
