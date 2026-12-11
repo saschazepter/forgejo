@@ -416,6 +416,24 @@ func NewCommitStatus(ctx context.Context, opts NewCommitStatusOptions) error {
 	opts.CommitStatus.Description = strings.TrimSpace(opts.CommitStatus.Description)
 	opts.CommitStatus.Context = strings.TrimSpace(opts.CommitStatus.Context)
 	opts.CommitStatus.TargetURL = strings.TrimSpace(opts.CommitStatus.TargetURL)
+	url, err := url.Parse(opts.CommitStatus.TargetURL)
+	if err != nil {
+		return fmt.Errorf(
+			"NewCommitStatus[repo_id: %d, user_id: %d, sha: %s, target_url: %s]: %v",
+			opts.Repo.ID,
+			opts.Creator.ID,
+			opts.SHA,
+			opts.CommitStatus.TargetURL,
+			err,
+		)
+	}
+
+	// An empty URL scheme is a relative link on the same site, which is
+	// implicitly http / https for Forgejo.
+	if url.Scheme != "http" && url.Scheme != "https" && url.Scheme != "" {
+		return fmt.Errorf("Commit status target URL is not of type http or https")
+	}
+
 	opts.CommitStatus.SHA = opts.SHA.String()
 	opts.CommitStatus.CreatorID = opts.Creator.ID
 	opts.CommitStatus.RepoID = opts.Repo.ID
