@@ -605,8 +605,8 @@ github.com/sorairolake/lzip-go v0.3.8 h1:j5Q2313INdTA80ureWYRhX+1K78mUXfMoPZCw/i
 github.com/sorairolake/lzip-go v0.3.8/go.mod h1:JcBqGMV0frlxwrsE9sMWXDjqn3EeVf0/54YPsw66qkU=
 github.com/sourcegraph/go-ctags v0.0.0-20261102140213-2e73e57077a7 h1:a3PJGzo7X+RpvKU9cHuyC1cxL3WAylNNEpHYyinv34w=
 github.com/sourcegraph/go-ctags v0.0.0-20261102140213-2e73e57077a7/go.mod h1:ol3v7qt2iNcy5vpILcsBY7f0BnSW0fi4oUNMYDpH2Yc=
-github.com/sourcegraph/zoekt v0.0.0-20261202210104-d3b208e5cdb0 h1:vyBW+XuuELt7LzaunOPye4OcdQuAlDgoeNlmEdF6taM=
-github.com/sourcegraph/zoekt v0.0.0-20261202210104-d3b208e5cdb0/go.mod h1:6jEU6wmklcRNhyGIIJ48LzukQRGV/1SZwfi5INf+fmA=
+github.com/sourcegraph/zoekt v0.0.0-20261211025200-273b279f1963 h1:oEpaA7YqgESJPFEMvDbFJ3SsuVGRqTL5JEAhLirr8n4=
+github.com/sourcegraph/zoekt v0.0.0-20261211025200-273b279f1963/go.mod h1:6jEU6wmklcRNhyGIIJ48LzukQRGV/1SZwfi5INf+fmA=
 github.com/spf13/afero v1.15.0 h1:b/YBCLWAJdFWJTN9cLhiXXcD7mzKn9Dm86dNnfyQw1I=
 github.com/spf13/afero v1.15.0/go.mod h1:NC2ByUVxtQs4b3sIUphxK0NioZnmxgyCrfzeuq8lxMg=
 github.com/ssor/bom v0.0.0-20170718123548-6386211fdfcf h1:pvbZ0lM0XWPBqUKqFU8cmavspvIl9nulOYwdy6IFRRo=
