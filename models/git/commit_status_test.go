@@ -15,6 +15,7 @@ import (
 	"forgejo.org/modules/git"
 	"forgejo.org/modules/gitrepo"
 	"forgejo.org/modules/structs"
+	"forgejo.org/tests"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -259,7 +260,7 @@ func TestFindRepoRecentCommitStatusContexts(t *testing.T) {
 		SHA:     commit.ID,
 		CommitStatus: &git_model.CommitStatus{
 			State:     structs.CommitStatusSuccess,
-			TargetURL: "https://example.com/tests/",
+			TargetURL: "http://example.com/tests/",
 			Context:   "compliance/lint-backend",
 		},
 	})
@@ -270,6 +271,23 @@ func TestFindRepoRecentCommitStatusContexts(t *testing.T) {
 	if assert.Len(t, contexts, 1) {
 		assert.Equal(t, "compliance/lint-backend", contexts[0])
 	}
+
+	t.Run("Invalid target URL scheme", func(t *testing.T) {
+		defer tests.PrintCurrentTest(t)()
+		err = git_model.NewCommitStatus(db.DefaultContext, git_model.NewCommitStatusOptions{
+			Repo:    repo2,
+			Creator: user2,
+			SHA:     commit.ID,
+			CommitStatus: &git_model.CommitStatus{
+				State:     structs.CommitStatusSuccess,
+				TargetURL: "calculator:1+1",
+				Context:   "compliance/lint-backend",
+			},
+		})
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "Commit status target URL is not of type http or https")
+	})
 }
 
 func TestCleanupCommitStatus(t *testing.T) {
