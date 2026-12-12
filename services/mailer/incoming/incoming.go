@@ -166,6 +166,7 @@ func waitForUpdates(ctx context.Context, c *client.Client) error {
 	})
 
 	stopped := false
+	doneChannel := ctx.Done()
 	for {
 		select {
 		case update := <-updates:
@@ -182,8 +183,13 @@ func waitForUpdates(ctx context.Context, c *client.Client) error {
 				return fmt.Errorf("imap idle failed: %w", err)
 			}
 			return nil
-		case <-ctx.Done():
-			return nil
+		case <-doneChannel:
+			doneChannel = nil // only kick this off once
+			if !stopped {
+				// interrupt the IDLE command in the subgoroutine, then allow it to complete by looping again
+				close(stop)
+				stopped = true
+			}
 		}
 	}
 }

@@ -4,11 +4,18 @@
 package incoming
 
 import (
+	"bytes"
+	"context"
 	"encoding/base64"
+	"net"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/emersion/go-imap"
+	"github.com/emersion/go-imap/backend/memory"
+	"github.com/emersion/go-imap/client"
+	"github.com/emersion/go-imap/server"
 	"github.com/jhillyerd/enmime/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -384,4 +391,95 @@ func TestGetContentFromMailReader(t *testing.T) {
 	)
 	require.NoError(t, err)
 	assert.Equal(t, expectedAttachment, content.Attachments[0].Content)
+}
+
+type ChanWriter struct {
+	Chan chan<- []byte
+}
+
+// Write implements [io.Writer].
+func (c *ChanWriter) Write(p []byte) (n int, err error) {
+	c.Chan <- bytes.Clone(p) // p can be ptr to slice that the caller can reuse while sitting in the chan; copy it
+	return len(p), nil
+}
+
+// When server shutdown occurs in Forgejo, the IMAP client should be gracefully shutdown by the shutdown context
+// closing.  This test simulates that with an in-memory IMAP server.
+func TestIMAPShutdown(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal("Cannot listen:", err)
+	}
+	defer l.Close()
+
+	// Create test IMAP server
+	s := server.New(memory.New())
+	s.AllowInsecureAuth = true
+	go s.Serve(l) // IMAP server will shutdown when listener is closed
+
+	// Connect to the test IMAP server
+	conn, err := client.Dial(l.Addr().String())
+	if err != nil {
+		t.Fatal("Cannot connect to server:", err)
+	}
+	conn.Timeout = 10 * time.Second // Doesn't materially affect the test due to a data race when Logout occurs, but would cause Logout to fail w/ a timeout otherwise
+
+	writerChannel := make(chan []byte, 1024) // having a buffered channel is important here since we won't start reading from it until we're waiting for IDLE to appear
+	writer := &ChanWriter{Chan: writerChannel}
+	conn.SetDebug(writer)
+
+	// Login & select a mailbox, the same as processIncomingEmails does
+	require.NoError(t, conn.Login("username", "password"))
+	_, err = conn.Select("INBOX", false)
+	require.NoError(t, err)
+
+	// Set up a context we can cancel, emulating server shutdown; the deadline allows the test to fail in a moderate
+	// time if something in the test doesn't work correctly.
+	deadline, stop := context.WithTimeout(t.Context(), 15*time.Second)
+	defer stop()
+	ctx, cancel := context.WithCancel(deadline)
+	defer cancel()
+
+	// Begin the waitForUpdates
+	result := make(chan error, 1)
+	go func() {
+		result <- waitForUpdates(ctx, conn)
+	}()
+
+	// Wait until the `IDLE\r\n` command has been received by the debug logger, indicating that `waitForUpdates`'s
+	// goroutine was entered.
+	allOutput := strings.Builder{}
+l:
+	for {
+		select {
+		case written := <-writerChannel:
+			s := string(written)
+			allOutput.WriteString(s)
+			if strings.Contains(allOutput.String(), "IDLE\r\n") {
+				break l
+			}
+		case <-t.Context().Done():
+			require.Fail(t, "test context completed before IDLE recieved")
+			break l
+		case <-ctx.Done():
+			require.Fail(t, "internal context completed before IDLE recieved")
+			break l
+		}
+	}
+
+	// Simulate the server shutdown by cancelling the ctx.
+	cancel()
+
+	// Ensure that waitForUpdates() completed with no error.
+	select {
+	case err := <-result:
+		require.NoError(t, err)
+	case <-deadline.Done():
+		t.Fatal("waitForUpdates did not return after cancellation")
+	}
+
+	// If IDLE was still running in a background goroutine, Logout would cause an error (or a data race with multiple
+	// goroutines accessing a bytes.Buffer{}, which seems like a bug internally in the IMAP library, but we'll either
+	// way this test will find it.)
+	require.NoError(t, conn.Logout())
 }
