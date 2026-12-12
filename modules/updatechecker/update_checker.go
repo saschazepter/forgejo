@@ -209,7 +209,7 @@ func GetReleaseState(ctx context.Context) (*ReleaseState, error) {
 	// Not currently on a support major release.  Recommend upgrading to the LTS, following the logic that if this
 	// release has fallen behind this much, the admins probably don't want to be on the bleeding edge which requires
 	// more frequent, riskier upgrades.
-	if ltsTarget := tryGetHighestLTSRelease(supportedVersions); ltsTarget != nil {
+	if ltsTarget := tryGetHighestLTSRelease(currentVersion, supportedVersions); ltsTarget != nil {
 		return ltsTarget, nil
 	}
 
@@ -261,7 +261,7 @@ func tryGetMatchingMajorRelease(currentVersion *version.Version, supportedVersio
 	return state
 }
 
-func tryGetHighestLTSRelease(supportedVersions []*version.Version) *ReleaseState {
+func tryGetHighestLTSRelease(currentVersion *version.Version, supportedVersions []*version.Version) *ReleaseState {
 	var targetLtsVersion *version.Version
 	for _, s := range supportedVersions {
 		seg := s.Segments()
@@ -275,6 +275,8 @@ func tryGetHighestLTSRelease(supportedVersions []*version.Version) *ReleaseState
 		}
 	}
 	if targetLtsVersion == nil {
+		return nil
+	} else if currentVersion.GreaterThan(targetLtsVersion) {
 		return nil
 	}
 	return &ReleaseState{

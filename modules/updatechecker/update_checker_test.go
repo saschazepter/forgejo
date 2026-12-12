@@ -229,6 +229,27 @@ func TestGetReleaseState(t *testing.T) {
 		assert.Equal(t, "15.0.2", retval.RecommendedUpgrade.ValueOrZeroValue())
 	})
 
+	t.Run("recommends upgrade to highest version when LTS predates current", func(t *testing.T) {
+		state := system.NewMockStateStore(t)
+		state.On("Get", mock.Anything, mock.MatchedBy(func(item system.StateItem) bool {
+			state, ok := item.(*CheckerState)
+			if ok {
+				state.SupportedVersions = []string{
+					"15.0.13",
+					"17.0.3",
+				}
+			}
+			return ok
+		})).Return(nil)
+		defer test.MockVariableValue[system.StateStore](&system.AppState, state)()
+		defer test.MockVariableValue(&setting.AppVer, "16.0.7")()
+		retval, err := GetReleaseState(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, MajorReleaseUnsupported, retval.MajorReleaseState)
+		assert.Equal(t, MinorReleaseOutOfDate, retval.MinorReleaseState)
+		assert.Equal(t, "17.0.3", retval.RecommendedUpgrade.ValueOrZeroValue())
+	})
+
 	t.Run("fallback to highest version", func(t *testing.T) {
 		state := system.NewMockStateStore(t)
 		state.On("Get", mock.Anything, mock.MatchedBy(func(item system.StateItem) bool {
@@ -335,31 +356,52 @@ func TestTryGetMatchingMajorRelease(t *testing.T) {
 
 func TestTryGetHighestLTSRelease(t *testing.T) {
 	t.Run("empty", func(t *testing.T) {
-		retval := tryGetHighestLTSRelease([]*version.Version{})
+		retval := tryGetHighestLTSRelease(version.Must(version.NewVersion("11.0.3")), []*version.Version{})
 		assert.Nil(t, retval)
 	})
 
 	t.Run("no LTS", func(t *testing.T) {
-		retval := tryGetHighestLTSRelease([]*version.Version{
-			version.Must(version.NewVersion("14.0.3")),
-		})
+		retval := tryGetHighestLTSRelease(
+			version.Must(version.NewVersion("11.0.3")),
+			[]*version.Version{
+				version.Must(version.NewVersion("14.0.3")),
+			},
+		)
 		assert.Nil(t, retval)
 	})
 
 	t.Run("single LTS", func(t *testing.T) {
-		retval := tryGetHighestLTSRelease([]*version.Version{
-			version.Must(version.NewVersion("15.0.3")),
-		})
+		retval := tryGetHighestLTSRelease(
+			version.Must(version.NewVersion("11.0.3")),
+			[]*version.Version{
+				version.Must(version.NewVersion("15.0.3")),
+			},
+		)
 		assert.Equal(t, MajorReleaseUnsupported, retval.MajorReleaseState)
 		assert.Equal(t, MinorReleaseOutOfDate, retval.MinorReleaseState)
 		assert.Equal(t, "15.0.3", retval.RecommendedUpgrade.ValueOrZeroValue())
 	})
 
+	t.Run("LTS older than current", func(t *testing.T) {
+		retval := tryGetHighestLTSRelease(
+			version.Must(version.NewVersion("16.0.7")),
+			[]*version.Version{
+				version.Must(version.NewVersion("11.0.3")),
+				version.Must(version.NewVersion("15.0.3")),
+				version.Must(version.NewVersion("17.0.3")),
+			},
+		)
+		assert.Nil(t, retval) // none of the LTS are newer than the current release
+	})
+
 	t.Run("multiple LTS", func(t *testing.T) {
-		retval := tryGetHighestLTSRelease([]*version.Version{
-			version.Must(version.NewVersion("15.0.13")),
-			version.Must(version.NewVersion("19.0.0")),
-		})
+		retval := tryGetHighestLTSRelease(
+			version.Must(version.NewVersion("11.0.3")),
+			[]*version.Version{
+				version.Must(version.NewVersion("15.0.13")),
+				version.Must(version.NewVersion("19.0.0")),
+			},
+		)
 		assert.Equal(t, MajorReleaseUnsupported, retval.MajorReleaseState)
 		assert.Equal(t, MinorReleaseOutOfDate, retval.MinorReleaseState)
 		assert.Equal(t, "19.0.0", retval.RecommendedUpgrade.ValueOrZeroValue())
