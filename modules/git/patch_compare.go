@@ -15,6 +15,7 @@ import (
 	"forgejo.org/modules/container"
 	"forgejo.org/modules/log"
 	"forgejo.org/modules/optional"
+	"forgejo.org/modules/util/donotpanic"
 
 	"github.com/sergi/go-diff/diffmatchpatch"
 )
@@ -352,10 +353,10 @@ func (repo *Repository) commitFileChanges(commitID string) (container.Set[FileCh
 	retval := container.SetOf[FileChangeHeader]()
 	stdout, w := io.Pipe()
 	done := make(chan struct{})
-	go func() {
+	go donotpanic.SafeFunc(func() {
 		parseCommitFileChanges(&retval, stdout)
 		close(done)
-	}()
+	})
 
 	stderr := new(bytes.Buffer)
 	err := NewCommand(repo.Ctx, "show", "--name-status", "--format=", "-z").AddDynamicArguments(commitID).Run(&RunOpts{
