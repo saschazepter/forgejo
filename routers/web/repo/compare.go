@@ -7,6 +7,7 @@ package repo
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	gocontext "context"
 	"encoding/csv"
 	"errors"
@@ -16,6 +17,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"forgejo.org/models/db"
@@ -1024,6 +1026,33 @@ func getExcerptLines(commit *git.Commit, filePath string, idxLeft, idxRight, chu
 	return diffLines, nil
 }
 
+// Clone of git.RangeDiffCommitStatus, augmented with UI-related output for template rendering.
+type RangeDiffCommitPair struct {
+	Old          optional.Option[git.RangeDiffCommit] // Absent when Status = RangeDiffCommitAdded
+	New          optional.Option[git.RangeDiffCommit] // Absent when Status = RangeDiffCommitRemoved
+	Status       git.RangeDiffCommitStatus
+	Subject      string
+	PatchCompare *PatchCompare // added for UI
+}
+
+// Clone of git.PatchCompare, augmented with UI-related output for template rendering
+type PatchCompare struct {
+	MetadataDiff git.MetadataDiff
+	FileChanges  []FileChange
+}
+
+// Clone of git.FileChange, augmented with UI-related output
+type FileChange struct {
+	git.FileOriginalIdentity
+	LeftChange     optional.Option[git.FileChangeHeader]
+	RightChange    optional.Option[git.FileChangeHeader]
+	LeftBinarySHA  optional.Option[string]
+	RightBinarySHA optional.Option[string]
+
+	// Diff []diffmatchpatch.Diff // Dropped from the git.FileChange structure
+	DiffHunks []git.HunkedDiff // Replacement for Diff, the hunked revision
+}
+
 func RangeDiff(ctx *context.Context) {
 	old := ctx.Params("old")
 	oldCommits := strings.SplitN(old, "..", 2)
@@ -1110,31 +1139,70 @@ func RangeDiff(ctx *context.Context) {
 		return
 	}
 
-	ctx.Data["RangeDiff"] = parsedOutput
-
 	ctx.Data["CommitEqual"] = git.CommitEqual
 	ctx.Data["CommitChanged"] = git.CommitChanged
 	ctx.Data["CommitAdded"] = git.CommitAdded
 	ctx.Data["CommitRemoved"] = git.CommitRemoved
+	ctx.Data["FileChangeModified"] = git.FileChangeModified
+	ctx.Data["FileChangeAdded"] = git.FileChangeAdded
+	ctx.Data["FileChangeDeleted"] = git.FileChangeDeleted
+	ctx.Data["FileChangeRenamed"] = git.FileChangeRenamed
 
 	// A "clean rebase" here is defined that the author moved a commit-set from one merge-base to another merge-base
 	// without any modifications to the commits.  Typically when reviewing a PR, a clean rebase can be ignored, which is
 	// why it is worth highlighting.
 	cleanRebase := true
-	for _, c := range parsedOutput {
+
+	rangeDiffOutput := make([]RangeDiffCommitPair, len(parsedOutput))
+	for i, c := range parsedOutput {
 		switch c.Status {
 		case git.CommitAdded, git.CommitRemoved, git.CommitChanged:
 			cleanRebase = false
 		case git.CommitEqual:
 			// Even with equal commits, if they were reordered then it isn't a clean rebase
-			cleanRebase = c.Old.ValueOrZeroValue().Index == c.New.ValueOrZeroValue().Index
+			cleanRebase = cleanRebase && c.Old.ValueOrZeroValue().Index == c.New.ValueOrZeroValue().Index
 		}
-		if !cleanRebase {
-			break
+
+		rangeDiffOutput[i] = RangeDiffCommitPair{
+			Old:     c.Old,
+			New:     c.New,
+			Status:  c.Status,
+			Subject: c.Subject,
+		}
+
+		hasOld, oldCommit := c.Old.Get()
+		hasNew, newCommit := c.New.Get()
+		if hasOld && hasNew && c.Status == git.CommitChanged {
+			compare, err := ctx.Repo.GitRepo.PatchCompare(oldCommit.OID, newCommit.OID)
+			if err != nil {
+				ctx.ServerError(fmt.Sprintf("failed to compare commit %s vs %s", oldCommit.OID, newCommit.OID), err)
+				return
+			}
+			myCompare := PatchCompare{
+				MetadataDiff: compare.MetadataDiff,
+			}
+			for _, fc := range compare.FileChanges {
+				myCompare.FileChanges = append(myCompare.FileChanges, FileChange{
+					FileOriginalIdentity: fc.FileOriginalIdentity,
+					LeftChange:           fc.LeftChange,
+					RightChange:          fc.RightChange,
+					LeftBinarySHA:        fc.LeftBinarySHA,
+					RightBinarySHA:       fc.RightBinarySHA,
+					DiffHunks:            git.HunkDiff(fc.Diff, 2), // 2 - context lines
+				})
+			}
+			// Ensure files appear in a consistent order when reloaded:
+			slices.SortFunc(myCompare.FileChanges, func(a, b FileChange) int {
+				return cmp.Compare(a.FilePath, b.FilePath)
+			})
+			rangeDiffOutput[i].PatchCompare = &myCompare
 		}
 	}
+
+	ctx.Data["RangeDiff"] = rangeDiffOutput
 	ctx.Data["CleanRebase"] = cleanRebase
 
+	SetEditorconfigIfExists(ctx) // Editorconfig is used to calculate tab sizes
 	ctx.Data["Repo"] = ctx.Repo.Repository
 	ctx.HTML(http.StatusOK, tplRangeDiff)
 }

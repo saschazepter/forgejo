@@ -1,0 +1,5 @@
+<div class="diff-file-body ui attached unstackable table segment {{TabSizeClass $.Editorconfig $.FilePath}}">
+	<div class="file-body file-code unicode-escaped code-diff code-diff-unified">
+		<pre class="chroma tw-m-0 tw-overflow-auto">{{range .Hunk.Diff}}{{if eq .Type 0}}{{.Text}}{{else if eq .Type -1}}<span class="gd">{{.Text}}</span>{{else if eq .Type 1}}<span class="gi">{{.Text}}</span>{{end}}{{end}}</pre>
+	</div>
+</div>

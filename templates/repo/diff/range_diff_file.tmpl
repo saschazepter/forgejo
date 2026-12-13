@@ -1,0 +1,51 @@
+<h4 class="diff-file-header ui top attached header tw-font-normal tw-flex tw-items-center tw-justify-between tw-flex-wrap">
+	<div class="diff-file-name tw-flex tw-flex-1 tw-items-center tw-gap-1 tw-flex-wrap">
+		<span class="file tw-flex tw-items-center tw-font-mono tw-flex-2">
+			{{$hasLeft := .FileChange.LeftChange.Has}}
+			{{$hasRight := .FileChange.RightChange.Has}}
+			{{$leftChange := .FileChange.LeftChange.ValueOrZeroValue}}
+			{{$rightChange := .FileChange.RightChange.ValueOrZeroValue}}
+			{{if $hasLeft}}
+				{{if eq $leftChange.Kind $.FileChangeModified}}
+					<span class="ui label yellow tw-mx-2" title="{{ctx.Locale.Tr "compare.range-diff.file-modified"}}">M</span> <span>{{$leftChange.CurrentName}}</span>
+				{{else if eq $leftChange.Kind $.FileChangeAdded}}
+					<span class="ui label green tw-mx-2" title="{{ctx.Locale.Tr "compare.range-diff.file-added"}}">A</span> <span>{{$leftChange.CurrentName}}</span>
+				{{else if eq $leftChange.Kind $.FileChangeDeleted}}
+					<span class="ui label red tw-mx-2" title="{{ctx.Locale.Tr "compare.range-diff.file-deleted"}}">D</span> <span>{{$leftChange.PreviousName}}</span>
+				{{else if eq $leftChange.Kind $.FileChangeRenamed}}
+					<span class="ui label yellow tw-mx-2" title="{{ctx.Locale.Tr "compare.range-diff.file-renamed"}}">R</span> <span>{{$leftChange.PreviousName}} -> {{$leftChange.CurrentName}}</span>
+				{{else}}
+					<span>{{ctx.Locale.Tr "compare.range-diff.no-file-change" .FileChange.FilePath}}</span>
+				{{end}}
+				{{if not $hasRight}}
+					<span class="tw-mx-2">{{ctx.Locale.Tr "compare.range-diff.left-only"}}</span>
+				{{end}}
+			{{end}}
+			{{if not (eq $leftChange $rightChange)}}
+				{{if and $hasLeft $hasRight}}
+					<span class="tw-mx-2">{{ctx.Locale.Tr "compare.range-diff.different-modification"}}</span>
+				{{end}}
+				{{if $hasRight}}
+					{{if eq $rightChange.Kind $.FileChangeModified}}
+						<span class="ui label yellow tw-mx-2" title="{{ctx.Locale.Tr "compare.range-diff.file-modified"}}">M</span> <span>{{$rightChange.CurrentName}}</span>
+					{{else if eq $rightChange.Kind $.FileChangeAdded}}
+						<span class="ui label green tw-mx-2" title="{{ctx.Locale.Tr "compare.range-diff.file-added"}}">A</span> <span>{{$rightChange.CurrentName}}</span>
+					{{else if eq $rightChange.Kind $.FileChangeDeleted}}
+						<span class="ui label red tw-mx-2" title="{{ctx.Locale.Tr "compare.range-diff.file-deleted"}}">D</span> <span>{{$rightChange.PreviousName}}</span>
+					{{else if eq $rightChange.Kind $.FileChangeRenamed}}
+						<span class="ui label yellow tw-mx-2" title="{{ctx.Locale.Tr "compare.range-diff.file-renamed"}}">R</span> <span>{{$rightChange.PreviousName}} -> {{$rightChange.CurrentName}}</span>
+					{{else}}
+						<span>{{ctx.Locale.Tr "compare.range-diff.no-file-change" .FileChange.FilePath}}</span>
+					{{end}}
+					{{if not $hasLeft}}
+						<span class="tw-mx-2">{{ctx.Locale.Tr "compare.range-diff.right-only"}}</span>
+					{{end}}
+				{{end}}
+			{{end}}
+		</span>
+	</div>
+</h4>
+{{$filePath := .FileChange.FilePath}}
+{{range .FileChange.DiffHunks}}
+	{{template "repo/diff/range_diff_hunk" dict "Hunk" . "Editorconfig" $.Editorconfig "FilePath" $filePath}}
+{{end}}

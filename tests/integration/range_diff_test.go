@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"forgejo.org/models/unittest"
@@ -256,5 +257,119 @@ func TestRangeDiff(t *testing.T) {
 
 			doc.AssertElement(t, "#clean-rebase", true)
 		})
+	})
+}
+
+func TestRangeDiffFileComparison(t *testing.T) {
+	onApplicationRun(t, func(t *testing.T, u *url.URL) {
+		user2 := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
+		session := loginUser(t, user2.LoginName)
+
+		repo := forgery.CreateRepository(t, user2, &forgery.CreateRepositoryOptions{
+			Files: forgery.MapFS{
+				"README.md": forgery.MapFile("This is the base REAMDE.md.\n"),
+				"file1.md":  forgery.MapFile("This is the base file1.md.\n"),
+				"file2.md":  forgery.MapFile("This is the base file2.md.\n"),
+				"file3.md":  forgery.MapFile("This is the base file3.md.\n"),
+				"file4.md":  forgery.MapFile("This is the base file4.md.\n"),
+				"file5.md":  forgery.MapFile("This is the base file5.md.\n"),
+				"file6.md":  forgery.MapFile("This is the base file6.md.\n"),
+			},
+		})
+
+		// Clone to create a working directory for editing.
+		repoURL := fmt.Sprintf("%s%s.git", u.String(), repo.FullName())
+		clonePath := forcePushRefClone(t, repoURL, user2.Name)
+		baseCommitID := forcePushRefRevParse(t, clonePath, "main")
+		branchName := "my-branch"
+
+		// From the base branch, we want to create a commit that exercises all the modification types for files (add,
+		// modify, delete, rename), twice.  Then we'll amend that commit and change the second modification to a
+		// different modification type.  We can then do a range-diff on the two commits to verify we see the different
+		// modifications being recorded.
+		//
+		// The goal isn't to replicate all the testing that is done in patch_compare_test.go, but just to check that its
+		// output comes through to the Web UI and is displayed.
+		require.NoError(t, git.NewCommand(t.Context(), "switch", "-c").AddDynamicArguments(branchName, "main").Run(&git.RunOpts{Dir: clonePath}))
+
+		// Before we get to the files that we're going to vary between the commits, we need to create some content that
+		// we're going to keep the same.  If there's too many differences, then `git range-diff` will decide that an
+		// entire commit is removed and an entire commit added, rather than showing us diffs.  So, create some base
+		// content that we'll keep the same in both commits:
+		for i := range 25 {
+			require.NoError(t, os.WriteFile(filepath.Join(clonePath, fmt.Sprintf("file%d.md", i+25)), []byte("This is content that doesn't change between commits.\n"), 0o600))
+			require.NoError(t, git.NewCommand(t.Context(), "add", ".").Run(&git.RunOpts{Dir: clonePath}))
+		}
+
+		// Modify two files; file1 & file2:
+		require.NoError(t, os.WriteFile(filepath.Join(clonePath, "file1.md"), []byte("This is left-side file1.md.\n"), 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(clonePath, "file2.md"), []byte("This is left-side file1.md.\n"), 0o600))
+		require.NoError(t, git.NewCommand(t.Context(), "add", "file1.md", "file2.md").Run(&git.RunOpts{Dir: clonePath}))
+
+		// Delete two files; file3 & file4:
+		require.NoError(t, git.NewCommand(t.Context(), "rm", "file3.md", "file4.md").Run(&git.RunOpts{Dir: clonePath}))
+
+		// Rename two files; file5 & file6:
+		require.NoError(t, git.NewCommand(t.Context(), "mv", "file5.md", "file5-renamed.md").Run(&git.RunOpts{Dir: clonePath}))
+		require.NoError(t, git.NewCommand(t.Context(), "mv", "file6.md", "file6-renamed.md").Run(&git.RunOpts{Dir: clonePath}))
+
+		// Add two new files; file7 & file8:
+		require.NoError(t, os.WriteFile(filepath.Join(clonePath, "file7.md"), []byte("This is left-side file7.md.\n"), 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(clonePath, "file8.md"), []byte("This is left-side file8.md.\n"), 0o600))
+		require.NoError(t, git.NewCommand(t.Context(), "add", "file7.md", "file8.md").Run(&git.RunOpts{Dir: clonePath}))
+
+		require.NoError(t, git.NewCommand(t.Context(), "commit", "-m", "Commit with a bunch of modifications").Run(&git.RunOpts{Dir: clonePath}))
+
+		leftCommitID := forcePushRefRevParse(t, clonePath, branchName)
+		require.NoError(t, git.NewCommand(t.Context(), "push", "origin").AddDynamicArguments(branchName).Run(&git.RunOpts{Dir: clonePath}))
+
+		// For half the modifications, make an alternate modification instead:
+		require.NoError(t, git.NewCommand(t.Context(), "checkout", "main", "file2.md", "file4.md", "file6.md").Run(&git.RunOpts{Dir: clonePath}))
+		// file2: rename rather than modify
+		require.NoError(t, git.NewCommand(t.Context(), "mv", "file2.md", "file2-renamed.md").Run(&git.RunOpts{Dir: clonePath}))
+		// file4: modify rather than delete
+		require.NoError(t, os.WriteFile(filepath.Join(clonePath, "file4.md"), []byte("This is right-side file4.md.\n"), 0o600))
+		require.NoError(t, git.NewCommand(t.Context(), "add", "file4.md").Run(&git.RunOpts{Dir: clonePath}))
+		// file6: delete rather than rename
+		require.NoError(t, git.NewCommand(t.Context(), "rm", "--force", "file6.md", "file6-renamed.md").Run(&git.RunOpts{Dir: clonePath}))
+		// file8: rename rather than delete
+		require.NoError(t, git.NewCommand(t.Context(), "mv", "-f", "README.md", "file8.md").Run(&git.RunOpts{Dir: clonePath}))
+		// amend the original commit
+		require.NoError(t, git.NewCommand(t.Context(), "commit", "-a", "--amend", "--no-edit").Run(&git.RunOpts{Dir: clonePath}))
+
+		rightCommitID := forcePushRefRevParse(t, clonePath, branchName)
+		require.NoError(t, git.NewCommand(t.Context(), "push", "--force", "origin").AddDynamicArguments(branchName).Run(&git.RunOpts{Dir: clonePath}))
+
+		req := NewRequestf(t, "GET", "/user2/%s/range-diff/%s..%s/%s..%s", repo.Name, baseCommitID, leftCommitID, baseCommitID, rightCommitID)
+		resp := session.MakeRequest(t, req, http.StatusOK)
+		doc := NewHTMLParser(t, resp.Body)
+		doc.AssertElement(t, "#clean-rebase", false)
+
+		normalize := func(txt string) string {
+			txt = strings.ReplaceAll(txt, "\t", "")
+			txt = strings.ReplaceAll(txt, "\n", "")
+			return txt
+		}
+		normalized := []string{}
+		doc.Find(".diff-file-name").Each(func(i int, s *goquery.Selection) {
+			normalized = append(normalized, normalize(s.Text()))
+		})
+		require.Len(t, normalized, 5)
+
+		// Adding file8.md in left, and renaming to that file in 8, doesn't get collapsed into one file change --
+		// there's not really a way to do this with an add on the left side.  Instead, it is:
+		// R README.md -> file8.md (right commit only)
+		// A file8.md (left commit only)
+		assert.Equal(t, "R README.md -> file8.mdright commit only", normalized[0])
+		assert.Equal(t, "A file8.mdleft commit only", normalized[4])
+
+		// Left: modified file2.md, right: renamed it:
+		assert.Equal(t, "M file2.mddifferent modificationR file2.md -> file2-renamed.md", normalized[1])
+
+		// Left: deleted file4, right: modified it:
+		assert.Equal(t, "D file4.mddifferent modificationM file4.md", normalized[2])
+
+		// Left: renamed file6, right: deleted it:
+		assert.Equal(t, "R file6.md -> file6-renamed.mddifferent modificationD file6.md", normalized[3])
 	})
 }
