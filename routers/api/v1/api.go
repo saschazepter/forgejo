@@ -730,7 +730,15 @@ func Routes() *web.Route {
 			// (admin:public_key scope)
 			m.Group("/keys", func() {
 				m.Combo("").Get(user.ListMyPublicKeys).
-					Post(bind(api.CreateKeyOption{}), user.CreatePublicKey)
+					Post(
+						// Creating an SSH key could be used to escalate access from a limited access token into a new
+						// credential that is allows read & write access to repository code, and (through the HTTPSign
+						// authentication method) full API access.  Similar to CreateAccessToken, it can't be accessed
+						// by an access token to avoid privilege escalation.
+						reqBasicOrRevProxyAuth(),
+						bind(api.CreateKeyOption{}),
+						user.CreatePublicKey,
+					)
 				m.Combo("/{id}").Get(user.GetPublicKey).
 					Delete(user.DeletePublicKey)
 			})
