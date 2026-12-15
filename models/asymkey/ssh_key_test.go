@@ -617,3 +617,30 @@ func TestSSHKeyPrecision(t *testing.T) {
 	_, err = SearchPublicKeyForSSH(t.Context(), forgedPublicKey)
 	require.ErrorIs(t, err, ErrKeyNotExist{})
 }
+
+func TestSearchForPrincipal(t *testing.T) {
+	require.NoError(t, unittest.PrepareTestDatabase())
+
+	principal, err := AddPrincipalKey(t.Context(), 2, "user2", 0)
+	require.NoError(t, err)
+
+	t.Run("match", func(t *testing.T) {
+		searchPrincipal, err := SearchForPrincipal(t.Context(), "user2")
+		require.NoError(t, err)
+		assert.Equal(t, principal.ID, searchPrincipal.ID)
+	})
+
+	t.Run("does not match", func(t *testing.T) {
+		_, err := SearchForPrincipal(t.Context(), "user3")
+		require.ErrorIs(t, err, ErrKeyNotExist{})
+	})
+
+	t.Run("other public_key table entries", func(t *testing.T) {
+		sshPublicKey := "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDEvFwwPqml0ChEbIPwHnKdAjGyjsuI73IY8GgKtT1GHOysNB78kylVqX+TB678J3SQ6ejRIwcSFrttme4SLNsv6G2dhAk3T8PNl61lZTDKSMlGLO8cpBpLr8TRRLiCXAUR3F931BgT+IYpHLNLnN6wivnTvIzebfSswzHG+otmAfeHfNYTrkFLl/7xILoXMon/Kp5YRjITDXqYYtxPkRGlGmhyLWh8tlRtcqMCD49LwycE+2rLKI0Oc+J0hkW9h2THGnNqDqm/wbtVZGXOeF86mxj+h4sNSfsocPZQeSS5I5nTYmOjm9Wlb6DVEMTLS4ITJqOunUWOgzFFexEyPZ/Z1UA+5FjSQnRFzDiFjqJO5TP+ddOdoxP/cR6c2aNQsi5hh0KHmocJzRkIs2bIoW8oOm0xU0hAxqW3dgNCcUzUQhZq4auGF5e8vuSmQWrbZDP4oV644CBKsYbMoRL+DQI+ag6nGirB1xPAHwMtvLkuMHAB8Qw6G8DTOOqEdMAPkSM= user@desktop"
+		_, err = AddPublicKey(t.Context(), 2, "test ssh key", sshPublicKey, 0)
+		require.NoError(t, err)
+
+		_, err := SearchForPrincipal(t.Context(), sshPublicKey)
+		require.ErrorIs(t, err, ErrKeyNotExist{})
+	})
+}
