@@ -4,6 +4,8 @@
 package git
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -479,4 +481,50 @@ func TestPatchRightSideContent(t *testing.T) {
 			" kept"
 		assert.Equal(t, map[int64]string{5: "kept"}, PatchRightSideContent(patch))
 	})
+}
+
+func TestGetAffectedFiles(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	err := InitRepository(t.Context(), tmpDir, false, Sha1ObjectFormat.Name())
+	require.NoError(t, err)
+
+	gitRepo, err := openRepositoryWithDefaultContext(tmpDir)
+	require.NoError(t, err)
+	defer gitRepo.Close()
+
+	objectFormat, err := gitRepo.GetObjectFormat()
+	require.NoError(t, err)
+
+	require.NoError(t, NewCommand(t.Context(), "switch", "-c", "main").Run(&RunOpts{Dir: tmpDir}))
+
+	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "README"), []byte("aaa"), 0o600))
+	require.NoError(t, NewCommand(t.Context(), "add", "README").Run(&RunOpts{Dir: tmpDir}))
+	require.NoError(t, NewCommand(t.Context(), "commit", "-m", "initial commit").Run(&RunOpts{Dir: tmpDir}))
+	initCommit, err := GetFullCommitID(t.Context(), tmpDir, "main")
+	require.NoError(t, err)
+
+	files, err := GetAffectedFiles(gitRepo, objectFormat.EmptyObjectID().String(), initCommit, []string{})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"README"}, files)
+
+	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "new-file"), []byte("bbb"), 0o600))
+	require.NoError(t, NewCommand(t.Context(), "add", "new-file").Run(&RunOpts{Dir: tmpDir}))
+	require.NoError(t, NewCommand(t.Context(), "commit", "-m", "Add file new-file").Run(&RunOpts{Dir: tmpDir}))
+	commit1, err := GetFullCommitID(t.Context(), tmpDir, "main")
+	require.NoError(t, err)
+
+	files, err = GetAffectedFiles(gitRepo, initCommit, commit1, []string{})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"new-file"}, files)
+
+	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "file-w-\"-mark.txt"), []byte("bbb"), 0o600))
+	require.NoError(t, NewCommand(t.Context(), "add", "file-w-\"-mark.txt").Run(&RunOpts{Dir: tmpDir}))
+	require.NoError(t, NewCommand(t.Context(), "commit", "-m", "Add file new-file").Run(&RunOpts{Dir: tmpDir}))
+	commit2, err := GetFullCommitID(t.Context(), tmpDir, "main")
+	require.NoError(t, err)
+
+	files, err = GetAffectedFiles(gitRepo, commit1, commit2, []string{})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"file-w-\"-mark.txt"}, files)
 }
