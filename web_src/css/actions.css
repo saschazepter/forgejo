@@ -156,18 +156,24 @@
 
 #workflow_dispatch_dropdown {
   min-width: min-content;
+  position: static;
 }
 #workflow_dispatch_dropdown > button {
   white-space: nowrap;
+  anchor-name: --workflow-dispatch-opener;
 }
 #workflow_dispatch_dropdown .menu {
   /* FIXME: max-height is ineffective without `overflow:`, but clipping overflow breaks dropdown menus */
   max-height: 500px;
 }
-@media (max-width: 640px) or (767.98px < width < 854px) {
-  #workflow_dispatch_dropdown .menu {
-    inset-inline: auto 0;
-  }
+#workflow_dispatch_dropdown > .menu {
+  position-anchor: --workflow-dispatch-opener;
+  inset-inline: max(0px, min(anchor(start), 100% - 28rem)) auto;
+  min-width: min(28rem, 100%);
+}
+#workflow_dispatch_dropdown > .menu > .message {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .job-status-rotate {
