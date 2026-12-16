@@ -36,7 +36,7 @@ func RenderFile(ctx *context.Context) {
 	}
 	defer dataRc.Close()
 
-	rd := charset.ToUTF8WithFallbackReader(dataRc, charset.ConvertOpts{})
+	_, rd := charset.ToUTF8WithFallbackReader(dataRc, charset.ConvertOpts{})
 	ctx.Resp.Header().Add("Content-Security-Policy", "frame-src 'self'; sandbox allow-scripts")
 
 	if markupType := markup.Type(blob.Name()); markupType == "" {

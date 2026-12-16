@@ -27,24 +27,26 @@ type ConvertOpts struct {
 }
 
 // ToUTF8WithFallbackReader detects the encoding of content and converts to UTF-8 reader if possible
-func ToUTF8WithFallbackReader(rd io.Reader, opts ConvertOpts) io.Reader {
+// Because it reads 2048 bytes from the reader, it also returns those bytes to be later processed
+// without consuming the reader again
+func ToUTF8WithFallbackReader(rd io.Reader, opts ConvertOpts) ([]byte, io.Reader) {
 	buf := make([]byte, 2048)
 	n, err := util.ReadAtMost(rd, buf)
 	if err != nil {
-		return io.MultiReader(bytes.NewReader(MaybeRemoveBOM(buf[:n], opts)), rd)
+		return buf[:n], io.MultiReader(bytes.NewReader(MaybeRemoveBOM(buf[:n], opts)), rd)
 	}
 
 	charsetLabel, err := DetectEncoding(buf[:n])
 	if err != nil || charsetLabel == "UTF-8" {
-		return io.MultiReader(bytes.NewReader(MaybeRemoveBOM(buf[:n], opts)), rd)
+		return buf[:n], io.MultiReader(bytes.NewReader(MaybeRemoveBOM(buf[:n], opts)), rd)
 	}
 
 	encoding, _ := charset.Lookup(charsetLabel)
 	if encoding == nil {
-		return io.MultiReader(bytes.NewReader(buf[:n]), rd)
+		return buf[:n], io.MultiReader(bytes.NewReader(buf[:n]), rd)
 	}
 
-	return transform.NewReader(
+	return buf[:n], transform.NewReader(
 		io.MultiReader(
 			bytes.NewReader(MaybeRemoveBOM(buf[:n], opts)),
 			rd,
@@ -81,7 +83,8 @@ func ToUTF8(content []byte, opts ConvertOpts) (string, error) {
 
 // ToUTF8WithFallback detects the encoding of content and converts to UTF-8 if possible
 func ToUTF8WithFallback(content []byte, opts ConvertOpts) []byte {
-	bs, _ := io.ReadAll(ToUTF8WithFallbackReader(bytes.NewReader(content), opts))
+	_, utf8Reader := ToUTF8WithFallbackReader(bytes.NewReader(content), opts)
+	bs, _ := io.ReadAll(utf8Reader)
 	return bs
 }
 

@@ -160,7 +160,8 @@ func setCsvCompareContext(ctx *context.Context) {
 				return nil, nil, err
 			}
 
-			csvReader, err := csv_module.CreateReaderAndDetermineDelimiter(ctx, charset.ToUTF8WithFallbackReader(reader, charset.ConvertOpts{}))
+			_, utf8Reader := charset.ToUTF8WithFallbackReader(reader, charset.ConvertOpts{})
+			csvReader, err := csv_module.CreateReaderAndDetermineDelimiter(ctx, utf8Reader)
 			return csvReader, reader, err
 		}
 

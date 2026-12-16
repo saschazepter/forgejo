@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	user_model "forgejo.org/models/user"
@@ -133,26 +134,44 @@ func TestRepoView_FindReadme(t *testing.T) {
 	})
 }
 
+// Tests the rendering of a reposiotry's files' lines in the web UI.
 func TestRepoViewFileLines(t *testing.T) {
+	// At some point, a regression involving readers was caused where 1024 bytes
+	// of data are lost after the first 2048 of a single line. Having a range of
+	// 2048 (+1 due to the new line = 2049 in total) would've been sufficient to
+	// catch the regression, but might as well make it 3072 because why not.
+	//
+	// See: https://codeberg.org/forgejo/forgejo/issues/15550
+	veryLongLine := new(strings.Builder)
+	for range 3072 {
+		veryLongLine.WriteString("a")
+	}
+	veryLongLine.WriteString("\n")
+
 	onApplicationRun(t, func(t *testing.T, _ *url.URL) {
 		repo := forgery.CreateRepository(t, nil, &forgery.CreateRepositoryOptions{
 			Files: forgery.MapFS{
-				"test-1":          forgery.MapFile("No newline"),
-				"test-2":          forgery.MapFile("No newline\n"),
-				"test-3":          forgery.MapFile("Two\nlines"),
-				"test-4":          forgery.MapFile("Really two\nlines\n"),
-				"empty":           forgery.MapFile(""),
-				"seemingly-empty": forgery.MapFile("\n"),
-				"CITATION.cff":    forgery.MapFile(""),
+				"test-1":               forgery.MapFile("No newline"),
+				"test-2":               forgery.MapFile("No newline\n"),
+				"test-3":               forgery.MapFile("Two\nlines"),
+				"test-4":               forgery.MapFile("Really two\nlines\n"),
+				"empty":                forgery.MapFile(""),
+				"seemingly-empty":      forgery.MapFile("\n"),
+				"CITATION.cff":         forgery.MapFile(""),
+				"FileWithLongLine.txt": forgery.MapFile(veryLongLine.String()),
 			},
 		})
 
-		testEOL := func(t *testing.T, filename string, hasEOL bool) {
+		getFileHTMLDoc := func(t *testing.T, filename string) *HTMLDoc {
 			t.Helper()
 			req := NewRequestf(t, "GET", "%s/src/branch/main/%s", repo.Link(), filename)
 			resp := MakeRequest(t, req, http.StatusOK)
-			htmlDoc := NewHTMLParser(t, resp.Body)
+			return NewHTMLParser(t, resp.Body)
+		}
 
+		testEOL := func(t *testing.T, filename string, hasEOL bool) {
+			t.Helper()
+			htmlDoc := getFileHTMLDoc(t, filename)
 			fileInfo := htmlDoc.Find(".file-info").Text()
 			if hasEOL {
 				assert.NotContains(t, fileInfo, "No EOL")
@@ -175,7 +194,9 @@ func TestRepoViewFileLines(t *testing.T) {
 			testEOL(t, "test-4", true)
 			testEOL(t, "empty", true)
 			testEOL(t, "seemingly-empty", true)
+			testEOL(t, "FileWithLongLine.txt", true)
 		})
+
 		t.Run("list", func(t *testing.T) {
 			defer tests.PrintCurrentTest(t)()
 			req := NewRequest(t, "GET", repo.Link())
@@ -188,6 +209,16 @@ func TestRepoViewFileLines(t *testing.T) {
 				assert.True(t, ok, "could not find CITATION.cff line")
 				assert.Contains(t, c, "octicon-cross-reference")
 			})
+		})
+
+		t.Run("RenderLongLine", func(t *testing.T) {
+			defer tests.PrintCurrentTest(t)()
+			htmlDoc := getFileHTMLDoc(t, "FileWithLongLine.txt")
+			firstLineOfFile := htmlDoc.Find(`.lines-code[rel="L1"]`).Text()
+			// We check the length first so as to have a prettier error message.
+			require.Len(t, firstLineOfFile, veryLongLine.Len(), "A very long line of a file is not shown in its entirety; the lengths do not match.")
+			// This should not happen, but we're doing this just to be sure.
+			assert.Equal(t, veryLongLine.String(), firstLineOfFile)
 		})
 	})
 }
