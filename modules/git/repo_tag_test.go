@@ -379,6 +379,59 @@ Add changelog of v1.9.1 (#7859)
 				},
 			},
 		},
+
+		{
+			name: "annotated tag with signature and empty message",
+
+			givenRef: map[string]string{
+				"objecttype":       "tag",
+				"refname:lstrip=2": "v0",
+				"object":           "aba59174e23847c00d0e15eff032408f603b2183",
+				"objectname":       "6ba95cf64704f7fa1bfe6033e454ed09d3d14cd8",
+				"creator":          "Jane Doe <jane.doe@example.com> 1795845313 -0600",
+				"contents": `-----BEGIN SSH SIGNATURE-----
+U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgU9cZh0Au+IlRmPlPRkHJ9VaXTy
+X9KcXM9uXucuvl0aoAAAADZ2l0AAAAAAAAAAZzaGE1MTIAAABTAAAAC3NzaC1lZDI1NTE5
+AAAAQAzkifogeVz88mdpTVvI+hTtsjRX+YEYIigq0GzERMBID0ZChKWwXXQWlRSbH4uvi0
+ThsdODusdzuV19STXWHA8=
+-----END SSH SIGNATURE-----
+
+`,
+				"contents:signature": `-----BEGIN SSH SIGNATURE-----
+U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgU9cZh0Au+IlRmPlPRkHJ9VaXTy
+X9KcXM9uXucuvl0aoAAAADZ2l0AAAAAAAAAAZzaGE1MTIAAABTAAAAC3NzaC1lZDI1NTE5
+AAAAQAzkifogeVz88mdpTVvI+hTtsjRX+YEYIigq0GzERMBID0ZChKWwXXQWlRSbH4uvi0
+ThsdODusdzuV19STXWHA8=
+-----END SSH SIGNATURE-----
+
+`,
+			},
+
+			want: &Tag{
+				Name:    "v0",
+				ID:      MustIDFromString("6ba95cf64704f7fa1bfe6033e454ed09d3d14cd8"),
+				Object:  MustIDFromString("aba59174e23847c00d0e15eff032408f603b2183"),
+				Type:    "tag",
+				Tagger:  parseSignatureFromCommitLine("Jane Doe <jane.doe@example.com> 1795845313 -0600"),
+				Message: "",
+				Signature: &ObjectSignature{
+					Signature: `-----BEGIN SSH SIGNATURE-----
+U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgU9cZh0Au+IlRmPlPRkHJ9VaXTy
+X9KcXM9uXucuvl0aoAAAADZ2l0AAAAAAAAAAZzaGE1MTIAAABTAAAAC3NzaC1lZDI1NTE5
+AAAAQAzkifogeVz88mdpTVvI+hTtsjRX+YEYIigq0GzERMBID0ZChKWwXXQWlRSbH4uvi0
+ThsdODusdzuV19STXWHA8=
+-----END SSH SIGNATURE-----
+
+`,
+					Payload: `object aba59174e23847c00d0e15eff032408f603b2183
+type commit
+tag v0
+tagger Jane Doe <jane.doe@example.com> 1795845313 -0600
+
+`,
+				},
+			},
+		},
 	}
 
 	for _, test := range tests {

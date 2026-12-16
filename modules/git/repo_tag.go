@@ -189,21 +189,26 @@ func parseTagRef(ref map[string]string) (tag *Tag, err error) {
 
 	tag.Tagger = parseSignatureFromCommitLine(ref["creator"])
 	tag.Message = ref["contents"]
-	// strip the signature if present in contents field
-	pgpStart := strings.Index(tag.Message, beginpgp)
-	if pgpStart >= 0 {
-		tag.Message = tag.Message[0:pgpStart]
-	} else {
-		sshStart := strings.Index(tag.Message, beginssh)
-		if sshStart >= 0 {
-			tag.Message = tag.Message[0:sshStart]
-		}
+	// strip the signature if present in contents field; with an empty tag
+	// message it opens the contents, hence the newline added for the search
+	contents := "\n" + tag.Message
+	sigStart := strings.Index(contents, beginpgp)
+	if sigStart < 0 {
+		sigStart = strings.Index(contents, beginssh)
+	}
+	if sigStart >= 0 {
+		tag.Message = strings.TrimPrefix(contents[:sigStart], "\n")
 	}
 
 	// annotated tag with signature
 	if tag.Type == "tag" && ref["contents:signature"] != "" {
-		payload := fmt.Sprintf("object %s\ntype commit\ntag %s\ntagger %s\n\n%s\n",
-			tag.Object, tag.Name, ref["creator"], strings.TrimSpace(tag.Message))
+		// an empty message adds no line to the signed payload
+		message := strings.TrimSpace(tag.Message)
+		if message != "" {
+			message += "\n"
+		}
+		payload := fmt.Sprintf("object %s\ntype commit\ntag %s\ntagger %s\n\n%s",
+			tag.Object, tag.Name, ref["creator"], message)
 		tag.Signature = &ObjectSignature{
 			Signature: ref["contents:signature"],
 			Payload:   payload,

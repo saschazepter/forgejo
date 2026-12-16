@@ -106,20 +106,23 @@ func parseTagData(objectFormat ObjectFormat, data []byte) (*Tag, error) {
 	tag.Message = string(data[nextline+1:])
 
 	extractTagSignature := func(signatureBeginMark, signatureEndMark string) (bool, *ObjectSignature, string) {
-		idx := strings.LastIndex(tag.Message, signatureBeginMark)
+		// With an empty tag message the signature opens the message, so the
+		// newline the begin mark starts with is the one ending the headers.
+		body := "\n" + tag.Message
+		idx := strings.LastIndex(body, signatureBeginMark)
 		if idx == -1 {
 			return false, nil, ""
 		}
 
-		endSigIdx := strings.Index(tag.Message[idx:], signatureEndMark)
+		endSigIdx := strings.Index(body[idx:], signatureEndMark)
 		if endSigIdx == -1 {
 			return false, nil, ""
 		}
 
 		return true, &ObjectSignature{
-			Signature: tag.Message[idx+1 : idx+endSigIdx+len(signatureEndMark)],
+			Signature: body[idx+1 : idx+endSigIdx+len(signatureEndMark)],
 			Payload:   string(data[:bytes.LastIndex(data, []byte(signatureBeginMark))+1]),
-		}, tag.Message[:idx+1]
+		}, tag.Message[:idx]
 	}
 
 	// Try to find an OpenPGP signature

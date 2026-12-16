@@ -124,6 +124,41 @@ tag 1.22.0
 				Signature: nil,
 			},
 		},
+
+		// signed with an empty message: the signature directly follows the headers
+		{data: []byte(`object aba59174e23847c00d0e15eff032408f603b2183
+type commit
+tag v0
+tagger Jane Doe <jane.doe@example.com> 1795845313 -0600
+
+-----BEGIN SSH SIGNATURE-----
+U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgU9cZh0Au+IlRmPlPRkHJ9VaXTy
+X9KcXM9uXucuvl0aoAAAADZ2l0AAAAAAAAAAZzaGE1MTIAAABTAAAAC3NzaC1lZDI1NTE5
+AAAAQAzkifogeVz88mdpTVvI+hTtsjRX+YEYIigq0GzERMBID0ZChKWwXXQWlRSbH4uvi0
+ThsdODusdzuV19STXWHA8=
+-----END SSH SIGNATURE-----
+`), tag: Tag{
+			Name:    "",
+			ID:      Sha1ObjectFormat.EmptyObjectID(),
+			Object:  MustIDFromString("aba59174e23847c00d0e15eff032408f603b2183"),
+			Type:    "commit",
+			Tagger:  &Signature{Name: "Jane Doe", Email: "jane.doe@example.com", When: time.Unix(1795845313, 0)},
+			Message: "",
+			Signature: &ObjectSignature{
+				Signature: `-----BEGIN SSH SIGNATURE-----
+U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgU9cZh0Au+IlRmPlPRkHJ9VaXTy
+X9KcXM9uXucuvl0aoAAAADZ2l0AAAAAAAAAAZzaGE1MTIAAABTAAAAC3NzaC1lZDI1NTE5
+AAAAQAzkifogeVz88mdpTVvI+hTtsjRX+YEYIigq0GzERMBID0ZChKWwXXQWlRSbH4uvi0
+ThsdODusdzuV19STXWHA8=
+-----END SSH SIGNATURE-----`,
+				Payload: `object aba59174e23847c00d0e15eff032408f603b2183
+type commit
+tag v0
+tagger Jane Doe <jane.doe@example.com> 1795845313 -0600
+
+`,
+			},
+		}},
 	}
 
 	for i, test := range testData {
