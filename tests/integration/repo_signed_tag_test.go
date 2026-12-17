@@ -10,7 +10,6 @@ import (
 	"os/exec"
 	"testing"
 
-	auth_model "forgejo.org/models/auth"
 	"forgejo.org/models/db"
 	"forgejo.org/modules/git"
 	"forgejo.org/modules/gitrepo"
@@ -86,13 +85,10 @@ func TestRepoSSHSignedTags(t *testing.T) {
 		require.NoError(t, err)
 		key := string(keyData)
 
-		session := loginUser(t, user.Name)
-		token := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeWriteUser)
-
 		req := NewRequestWithJSON(t, "POST", "/api/v1/user/keys", &api.CreateKeyOption{
 			Key:   key,
 			Title: "test key",
-		}).AddTokenAuth(token)
+		}).AddBasicAuth(user.Name)
 		resp := MakeRequest(t, req, http.StatusCreated)
 
 		var pubkey *api.PublicKey

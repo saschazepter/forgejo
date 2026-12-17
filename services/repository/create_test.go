@@ -5,14 +5,19 @@ package repository
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"forgejo.org/models"
 	"forgejo.org/models/db"
 	"forgejo.org/models/organization"
 	"forgejo.org/models/perm"
+	repo_model "forgejo.org/models/repo"
 	"forgejo.org/models/unittest"
 	user_model "forgejo.org/models/user"
+	"forgejo.org/modules/git"
 	"forgejo.org/modules/structs"
 
 	"github.com/stretchr/testify/assert"
@@ -156,4 +161,54 @@ func TestCreateRepository(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, r.Topics)
 	require.Empty(t, r.Topics)
+}
+
+func TestPrepareRepoCommit(t *testing.T) {
+	repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1})
+	repo.Description = "Hello, world!\n\nThis is the description.\n"
+	require.NoError(t, repo.LoadOwner(t.Context()))
+
+	testRepoOptions := CreateRepoOptions{
+		Readme:     "Default",
+		Gitignores: "GPG,Elixir",
+		License:    "GPL-3.0-or-later",
+	}
+
+	t.Run("Default write", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		err := prepareRepoCommit(t.Context(), repo, tmpDir, repo.RepoPath(), testRepoOptions)
+		require.NoError(t, err)
+
+		readme, err := os.ReadFile(filepath.Join(tmpDir, "README.md"))
+		require.NoError(t, err)
+		assert.Equal(t, "# repo1\n\nHello, world!\n\nThis is the description.\n", string(readme))
+	})
+
+	// prepareRepoCommit is supposed to be run with an empty repository passed in to the `repoPath` argument.  But in
+	// the event that something incorrect happens and a populated repository appears there, ensure that cloning that
+	// repo (which could have symlinks in it) never performs unexpected write operations.
+	rootConstrainedTest := func(t *testing.T, filename string) {
+		symlinkTarget := t.TempDir()
+		fakeRepoRoot := t.TempDir()
+		prepareRepoRoot := t.TempDir()
+
+		require.NoError(t, git.InitRepository(t.Context(), fakeRepoRoot, false, git.Sha1ObjectFormat.Name()))
+		require.NoError(t, os.Symlink(filepath.Join(symlinkTarget, "external.sh"), filepath.Join(fakeRepoRoot, filename)))
+		require.NoError(t, git.AddChanges(fakeRepoRoot, true))
+		require.NoError(t, git.CommitChanges(fakeRepoRoot, git.CommitChangesOptions{Message: "Import", Committer: &git.Signature{
+			Email: "jane@example.com",
+			Name:  "Jane",
+			When:  time.Now(),
+		}}))
+
+		err := prepareRepoCommit(t.Context(), repo, prepareRepoRoot, fakeRepoRoot, testRepoOptions)
+		require.ErrorContains(t, err, "path escapes from parent")
+	}
+	t.Run("Root constrained", func(t *testing.T) {
+		for _, filename := range []string{"README.md", ".gitignore", "LICENSE"} {
+			t.Run(filename, func(t *testing.T) {
+				rootConstrainedTest(t, filename)
+			})
+		}
+	})
 }
