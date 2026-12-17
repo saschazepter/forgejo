@@ -15,13 +15,21 @@ jobs:
     steps:
       - name: git push {v*/,}forgejo
         run: |
+          retry() {
+            for delay in 30 60 120 240 ; do
+              "$@" && return 0
+              echo "failed, retry in ${delay}s"
+              sleep $delay
+            done
+            "$@"
+          }
+
           git init --bare .
           git remote add origin ${{ env.GITHUB_SERVER_URL }}/${{ env.GITHUB_REPOSITORY }}
-          git fetch origin refs/heads/forgejo:refs/mirror/forgejo
-          git ls-remote origin refs/heads/v*/forgejo | while read sha full_ref ; do
-            ref=${full_ref#refs/heads/}
-            echo git fetch origin $full_ref:refs/mirror/$ref
-            git fetch origin $full_ref:refs/mirror/$ref
+          retry git fetch --no-tags origin 'refs/heads/forgejo:refs/mirror/forgejo' 'refs/heads/v*/forgejo:refs/mirror/v*/forgejo'
+
+          git for-each-ref --format='%(refname)' refs/mirror | while read ref; do
+            branch=${ref#refs/mirror/}
+            echo git push --force https://${{ vars.MIRROR_DESTINATION }} $ref:refs/heads/$branch
+            retry git push --force https://any:${{ secrets.MIRROR_TOKEN }}@${{ vars.MIRROR_DESTINATION }} $ref:refs/heads/$branch
           done
-          echo git push --force https://${{ vars.MIRROR_DESTINATION }} refs/mirror/*:refs/heads/*
-          git push --force https://any:${{ secrets.MIRROR_TOKEN }}@${{ vars.MIRROR_DESTINATION }} refs/mirror/*:refs/heads/*
