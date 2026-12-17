@@ -275,7 +275,7 @@
 	<span class="help">{{ctx.Locale.Tr "repo.settings.branch_filter_desc" "https://pkg.go.dev/github.com/gobwas/glob#Compile" "github.com/gobwas/glob"}}</span>
 </div>
 
-{{$skipAuthorizationHeader := or (eq .HookType "sourcehut_builds") (eq .HookType "matrix")}}
+{{$skipAuthorizationHeader := or (eq .HookType "sourcehut_builds") (eq .HookType "matrix") (eq .HookType "apprise")}}
 {{if not $skipAuthorizationHeader}}
 	<!-- Authorization Header -->
 	<div class="field {{if .Err_AuthorizationHeader}}error{{end}}">

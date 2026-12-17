@@ -137,6 +137,7 @@ const (
 	PACKAGIST        HookType = "packagist"
 	SOURCEHUT_BUILDS HookType = "sourcehut_builds" //nolint:revive
 	GIT_PAGES        HookType = "git_pages"        //nolint:revive
+	APPRISE          HookType = "apprise"
 )
 
 // HookStatus is the status of a web hook

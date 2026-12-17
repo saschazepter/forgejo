@@ -40,6 +40,8 @@
 			{{template "webhook/new/sourcehut_builds" .}}
 		{{else if eq .HookType "git_pages"}}
 			{{template "webhook/new/git_pages" .}}
+		{{else if eq .HookType "apprise"}}
+			{{template "webhook/new/apprise" .}}
 		{{end}}
 	{{end}}
 </div>

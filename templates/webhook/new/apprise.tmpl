@@ -1,0 +1,30 @@
+<p>{{ctx.Locale.Tr "repo.settings.add_web_hook_desc" "https://appriseit.com/api/" (ctx.Locale.Tr "repo.settings.web_hook_name_apprise")}}</p>
+<form class="ui form" action="{{.BaseLink}}/{{if .PageIsSettingsHooksNew}}apprise/new{{else}}{{.Webhook.ID}}{{end}}" method="post">
+	{{template "base/disable_form_autofill"}}
+	<div class="required field {{if .Err_PayloadURL}}error{{end}}">
+		<label for="payload_url">{{ctx.Locale.Tr "webhooks.apprise.payload_url.label"}}</label>
+		<input id="payload_url" name="payload_url" type="url" value="{{.Webhook.URL}}" placeholder="http://apprise:8000" autofocus required>
+		<span class="help">{{ctx.Locale.Tr "webhooks.apprise.payload_url.helper"}}</span>
+	</div>
+	<div class="required field {{if .Err_ConfigKey}}error{{end}}">
+		<label for="config_key">{{ctx.Locale.Tr "webhooks.apprise.config_key.label"}}</label>
+		<input id="config_key" name="config_key" value="{{.HookMetadata.ConfigKey}}" pattern="[\w\-]+" maxlength="128" required>
+		<span class="help">{{ctx.Locale.Tr "webhooks.apprise.config_key.helper"}}</span>
+	</div>
+	<div class="field {{if .Err_Tag}}error{{end}}">
+		<label for="tag">{{ctx.Locale.Tr "webhooks.apprise.tag.label"}}</label>
+		<input id="tag" name="tag" value="{{.HookMetadata.Tag}}">
+		<span class="help">{{ctx.Locale.Tr "webhooks.apprise.tag.helper" ("<a target=\"_blank\" rel=\"noopener\" href=\"https://appriseit.com/api/usage/#tagging\">appriseit.com/api/usage</a>"|TrustHTML)}}</span>
+	</div>
+	<div class="field {{if .Err_Username}}error{{end}}">
+		<label for="username">{{ctx.Locale.Tr "username"}}</label>
+		<input id="username" name="username" value="{{.HookMetadata.Username}}" autocomplete="off">
+		<span class="help">{{ctx.Locale.Tr "webhooks.apprise.username.helper"}}</span>
+	</div>
+	<div class="field {{if .Err_Password}}error{{end}}">
+		<label for="password">{{ctx.Locale.Tr "password"}}</label>
+		<input id="password" name="password" type="password" value="{{.HookMetadata.Password}}" autocomplete="off">
+		<span class="help">{{ctx.Locale.Tr "webhooks.apprise.password.helper"}}</span>
+	</div>
+	{{template "webhook/shared-settings" .}}
+</form>

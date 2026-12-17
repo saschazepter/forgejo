@@ -1340,5 +1340,13 @@
 	"settings.is_bot.description": "Display a \"bot\" label on the account.",
 	"name_with_pronouns.plain": "%[1]s (%[2]s)",
 	"name_with_pronouns.link": "<a class=\"%[1]s\" href=\"%[2]s\">%[3]s</a> <span class=\"%[4]s\">(%[5]s)</span>",
+	"webhooks.apprise.payload_url.label": "Apprise API URL",
+	"webhooks.apprise.payload_url.helper": "The address of your Apprise API server, for example http://apprise:8000 or https://example.com/apprise. A server on a local network must first be allowed by an administrator in the [webhook] ALLOWED_HOST_LIST setting.",
+	"webhooks.apprise.config_key.label": "Config ID",
+	"webhooks.apprise.config_key.helper": "The ID of a configuration saved on your Apprise API server.",
+	"webhooks.apprise.tag.label": "Tags",
+	"webhooks.apprise.tag.helper": "Optional. Only notify the services in the saved configuration with these tags. Use a comma for \"or\", a space for \"and\", or \"all\" for every service. Leave empty to notify the services that have no tags. See %[1]s for more.",
+	"webhooks.apprise.username.helper": "Optional. Only needed if your Apprise API server asks for a login.",
+	"webhooks.apprise.password.helper": "Optional. It can be used without a username.",
 	"meta.last_line": "Thank you for translating Forgejo! This line isn't seen by the users but it serves other purposes in the translation management. You can place a fun fact in the translation instead of translating it."
 }

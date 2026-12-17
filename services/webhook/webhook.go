@@ -57,6 +57,7 @@ var webhookHandlers = []Handler{
 	packagistHandler{},
 	sourcehut.BuildsHandler{},
 	gitPagesHandler{},
+	appriseHandler{},
 }
 
 // List provides a list of the supported webhooks for the given scope
