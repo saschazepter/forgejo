@@ -168,7 +168,7 @@ func doAPICreateUserKey(ctx APITestContext, keyname, keyFile string, callback ..
 		req := NewRequestWithJSON(t, "POST", "/api/v1/user/keys", &api.CreateKeyOption{
 			Title: keyname,
 			Key:   string(dataPubKey),
-		}).AddTokenAuth(ctx.Token)
+		}).AddBasicAuth(ctx.Username)
 		if ctx.ExpectedCode != 0 {
 			ctx.Session.MakeRequest(t, req, ctx.ExpectedCode)
 			return
