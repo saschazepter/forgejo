@@ -8,7 +8,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -70,6 +69,14 @@ func prepareRepoCommit(ctx context.Context, repo *repo_model.Repository, tmpDir,
 		return fmt.Errorf("git clone: %w", err)
 	}
 
+	// prepareRepoCommit should be occurring when the repository is clean and empty, but os.OpenRoot is used here as
+	// sandboxing mechanism to ensure no writes go to unexpected paths (from symlinks, for example)
+	root, err := os.OpenRoot(tmpDir)
+	if err != nil {
+		return fmt.Errorf("failed to OpenRoot: %w", err)
+	}
+	defer root.Close()
+
 	// README
 	data, err := options.Readme(opts.Readme)
 	if err != nil {
@@ -89,8 +96,8 @@ func prepareRepoCommit(ctx context.Context, repo *repo_model.Repository, tmpDir,
 		// here we could just log the error and continue the rendering
 		log.Error("unable to expand template vars for repo README: %s, err: %v", opts.Readme, err)
 	}
-	if err = os.WriteFile(filepath.Join(tmpDir, "README.md"),
-		[]byte(res), 0o644); err != nil {
+
+	if err = root.WriteFile("README.md", []byte(res), 0o644); err != nil {
 		return fmt.Errorf("write README.md: %w", err)
 	}
 
@@ -109,7 +116,7 @@ func prepareRepoCommit(ctx context.Context, repo *repo_model.Repository, tmpDir,
 		}
 
 		if buf.Len() > 0 {
-			if err = os.WriteFile(filepath.Join(tmpDir, ".gitignore"), buf.Bytes(), 0o644); err != nil {
+			if err = root.WriteFile(".gitignore", buf.Bytes(), 0o644); err != nil {
 				return fmt.Errorf("write .gitignore: %w", err)
 			}
 		}
@@ -127,7 +134,7 @@ func prepareRepoCommit(ctx context.Context, repo *repo_model.Repository, tmpDir,
 			return fmt.Errorf("getLicense[%s]: %w", opts.License, err)
 		}
 
-		if err = os.WriteFile(filepath.Join(tmpDir, "LICENSE"), data, 0o644); err != nil {
+		if err = root.WriteFile("LICENSE", data, 0o644); err != nil {
 			return fmt.Errorf("write LICENSE: %w", err)
 		}
 	}
