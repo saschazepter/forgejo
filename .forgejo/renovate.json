@@ -9,7 +9,8 @@
   "baseBranchPatterns": [
     "$default",
     "/^v15\\.\\d+/forgejo$/",
-    "/^v17\\.\\d+/forgejo$/"
+    "/^v17\\.\\d+/forgejo$/",
+    "/^v18\\.\\d+/forgejo$/"
   ],
   "postUpdateOptions": ["gomodTidy", "gomodUpdateImportPaths", "npmDedupe"],
   "prConcurrentLimit": 10,
