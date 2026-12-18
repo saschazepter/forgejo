@@ -8,9 +8,6 @@
 		{{template "user/settings/security/sessions" .}}
 		{{if not .MustEnableTwoFactor}}
 			{{template "user/settings/security/accountlinks" .}}
-			{{if .EnableOpenIDSignIn}}
-				{{template "user/settings/security/openid" .}}
-			{{end}}
 		{{end}}
 	</div>
 
