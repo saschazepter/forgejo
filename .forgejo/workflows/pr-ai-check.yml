@@ -12,7 +12,15 @@ jobs:
     if: "!contains(forgejo.event.pull_request.body, '[x] I confirm that I make this contribution in accordance with [Forgejo''s AI Agreement]') && !contains(fromJSON('[\"viceice-bot\", \"translate\", \"forgejo-backport-action\", \"forgejo-cascading-pr\"]'), forgejo.actor)"
     steps:
       - run: |
-          body=$(jq -n '{body: "Please ensure that the standard [Forgejo pull request template](https://codeberg.org/forgejo/forgejo/src/branch/forgejo/.forgejo/pull_request_template.md) is included in the pull request description, and that the AI Agreement compliance checkbox has been checked."}')
+          body=$(jq -n '{body: "Please ensure that you have read and confirmed your compliance with the [Forgejo AI Agreement](https://codeberg.org/forgejo/governance/src/branch/main/AIAgreement.md), and that you have included the standard [Forgejo pull request template](https://codeberg.org/forgejo/forgejo/src/branch/forgejo/.forgejo/pull_request_template.md) in the description.
+
+          <details>
+
+          _<summary>What is this?</summary>_
+
+          This is an automated check to ensure compliance with the pull request template and Forgejo AI Agreement. If you are submitting an Agit PR, you can confirm your compliance with the AI Agreement by [adding the attestation to your commit/PR description](https://codeberg.org/forgejo/forgejo/src/branch/forgejo/.forgejo/pull_request_template.md?display=source#L17).
+
+          </details>"}')
           curl \
             -v --fail \
             -H "Authorization: bearer ${{ secrets.forgejo_token }}" \
