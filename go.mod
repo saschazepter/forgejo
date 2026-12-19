@@ -92,7 +92,7 @@ require (
 	github.com/sourcegraph/zoekt v0.0.0-20261202210104-d3b208e5cdb0
 	github.com/stretchr/testify v1.12.1
 	github.com/syndtr/goleveldb v1.0.0
-	github.com/ulikunitz/xz v0.5.17
+	github.com/ulikunitz/xz v0.5.18
 	github.com/urfave/cli/v3 v3.9.1
 	github.com/valyala/fastjson v1.6.10
 	github.com/yuin/goldmark v1.8.6
