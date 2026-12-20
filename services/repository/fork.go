@@ -20,6 +20,7 @@ import (
 	"forgejo.org/modules/structs"
 	"forgejo.org/modules/util"
 	notify_service "forgejo.org/services/notify"
+	"forgejo.org/services/repository/locking"
 )
 
 // ErrForkAlreadyExist represents a "ForkAlreadyExist" kind of error.
@@ -90,6 +91,9 @@ func ForkRepositoryIfNotExists(ctx context.Context, doer, owner *user_model.User
 		ForkID:           opts.BaseRepo.ID,
 		ObjectFormatName: opts.BaseRepo.ObjectFormatName,
 	}
+
+	// Prevent any other identity-modifying operations on the new name until the creation is complete.
+	defer locking.LockRepositoryNames(locking.RepoName{OwnerName: owner.Name, RepositoryName: opts.Name})()
 
 	oldRepoPath := opts.BaseRepo.RepoPath()
 

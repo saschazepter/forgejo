@@ -24,6 +24,7 @@ import (
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/util"
 	notify_service "forgejo.org/services/notify"
+	"forgejo.org/services/repository/locking"
 
 	"github.com/gobwas/glob"
 )
@@ -35,6 +36,9 @@ func AdoptRepository(ctx context.Context, doer, u *user_model.User, opts CreateR
 			Limit: u.MaxRepoCreation,
 		}
 	}
+
+	// Prevent any other identity-modifying operations on the new name until the creation is complete.
+	defer locking.LockRepositoryNames(locking.RepoName{OwnerName: u.Name, RepositoryName: opts.Name})()
 
 	repo := &repo_model.Repository{
 		OwnerID:                         u.ID,
@@ -199,6 +203,11 @@ func adoptRepository(ctx context.Context, repoPath string, repo *repo_model.Repo
 
 // DeleteUnadoptedRepository deletes unadopted repository files from the filesystem
 func DeleteUnadoptedRepository(ctx context.Context, doer, u *user_model.User, repoName string) error {
+	// Prevent any other identity-modifying operations on the name, to prevent a concurrent adoption.
+	defer locking.LockRepositoryNames(
+		locking.RepoName{OwnerName: u.Name, RepositoryName: repoName},
+	)()
+
 	if err := repo_model.IsUsableRepoName(repoName); err != nil {
 		return err
 	}

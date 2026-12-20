@@ -11,6 +11,8 @@ import (
 // a map[string]sync.Mutex, this map will automatically remove the Mutexes from itself when they are not being waited
 // for, preventing resource waste. It does this by keeping a reference count of the current Lock calls for the given
 // key.
+//
+// [RWMutexMap] provides the same capability but with an sync.RWMutex.
 type MutexMap struct {
 	mu       sync.Mutex // mutex to be held when accessing mutexMap
 	mutexMap map[string]*refcountMutex

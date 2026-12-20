@@ -41,6 +41,7 @@ import (
 	migrations_allowlist "forgejo.org/services/migrations/allowlist"
 	mirror_service "forgejo.org/services/mirror"
 	repo_service "forgejo.org/services/repository"
+	repo_locking "forgejo.org/services/repository/locking"
 	wiki_service "forgejo.org/services/wiki"
 )
 
@@ -336,6 +337,11 @@ func SettingsPost(ctx *context.Context) {
 				ctx.Repo.GitRepo.Close()
 				ctx.Repo.GitRepo = nil
 			}
+			// Prevent any other concurrent identity-modifying operations on this repository and the new target name.
+			defer repo_locking.LockRepositoryNames(
+				repo_locking.RepoName{OwnerName: repo.OwnerName, RepositoryName: repo.Name},
+				repo_locking.RepoName{OwnerName: repo.OwnerName, RepositoryName: newRepoName},
+			)()
 			if err := repo_service.ChangeRepositoryName(ctx, ctx.Doer, repo, newRepoName); err != nil {
 				ctx.Data["Err_RepoName"] = true
 				switch {

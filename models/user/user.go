@@ -37,6 +37,7 @@ import (
 	"forgejo.org/modules/timeutil"
 	"forgejo.org/modules/util"
 	"forgejo.org/modules/validation"
+	repo_locking "forgejo.org/services/repository/locking"
 
 	"golang.org/x/text/runes"
 	"golang.org/x/text/transform"
@@ -766,6 +767,9 @@ func createUser(ctx context.Context, u *User, createdByAdmin bool, overwriteDefa
 	if !createdByAdmin && setting.Service.UsernamePrefix != "" && !strings.HasPrefix(u.Name, setting.Service.UsernamePrefix) {
 		u.Name = setting.Service.UsernamePrefix + u.Name
 	}
+
+	// Prevent any other identity-modifying operations on the name until the create is complete.
+	defer repo_locking.LockOwnerNames(u.Name)()
 
 	// If a username is invalid as-is, check whether the username is meant
 	// for an ActivityPub account. Username constraints that belong to "foreign"

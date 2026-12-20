@@ -23,6 +23,7 @@ import (
 	api "forgejo.org/modules/structs"
 	"forgejo.org/modules/templates/vars"
 	"forgejo.org/modules/util"
+	"forgejo.org/services/repository/locking"
 )
 
 // CreateRepoOptions contains the create repository options
@@ -226,6 +227,9 @@ func CreateRepositoryDirectly(ctx context.Context, doer, u *user_model.User, opt
 		opts.ObjectFormatName = git.Sha1ObjectFormat.Name()
 	}
 
+	// Prevent any other identity-modifying operations on the new name until the creation is complete.
+	unlockName := locking.LockRepositoryNames(locking.RepoName{OwnerName: u.Name, RepositoryName: opts.Name})
+
 	repo := &repo_model.Repository{
 		OwnerID:                         u.ID,
 		Owner:                           u,
@@ -315,6 +319,7 @@ func CreateRepositoryDirectly(ctx context.Context, doer, u *user_model.User, opt
 		}
 		return nil
 	}); err != nil {
+		unlockName() // DeleteRepositoryDirectly will attempt to lock the same name, release lock first
 		if rollbackRepo != nil {
 			if errDelete := DeleteRepositoryDirectly(ctx, rollbackRepo.ID, DeleteRepositoryOpts{}); errDelete != nil {
 				log.Error("Rollback deleteRepository: %v", errDelete)
@@ -324,5 +329,6 @@ func CreateRepositoryDirectly(ctx context.Context, doer, u *user_model.User, opt
 		return nil, err
 	}
 
+	unlockName()
 	return repo, nil
 }

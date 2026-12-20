@@ -19,14 +19,10 @@ import (
 	user_model "forgejo.org/models/user"
 	"forgejo.org/modules/log"
 	repo_module "forgejo.org/modules/repository"
-	"forgejo.org/modules/sync"
 	"forgejo.org/modules/util"
 	notify_service "forgejo.org/services/notify"
+	"forgejo.org/services/repository/locking"
 )
-
-// repoWorkingPool represents a working pool to order the parallel changes to the same repository
-// TODO: use clustered lock (unique queue? or *abuse* cache)
-var repoWorkingPool = sync.MutexMap{}
 
 // TransferOwnership transfers all corresponding setting from old user to new one.
 func TransferOwnership(ctx context.Context, doer, newOwner *user_model.User, repo *repo_model.Repository, teams []*organization.Team) error {
@@ -41,12 +37,15 @@ func TransferOwnership(ctx context.Context, doer, newOwner *user_model.User, rep
 
 	oldOwner := repo.Owner
 
-	unlock := repoWorkingPool.Lock(fmt.Sprint(repo.ID))
+	// Prevent any other identity-modifying operations on the new name until the transfer is complete.
+	defer locking.LockRepositoryNames(
+		locking.RepoName{OwnerName: repo.Owner.Name, RepositoryName: repo.Name},
+		locking.RepoName{OwnerName: newOwner.Name, RepositoryName: repo.Name},
+	)()
+
 	if err := transferOwnership(ctx, doer, newOwner.Name, repo); err != nil {
-		unlock()
 		return err
 	}
-	unlock()
 
 	newRepo, err := repo_model.GetRepositoryByID(ctx, repo.ID)
 	if err != nil {
@@ -336,22 +335,17 @@ func changeRepositoryName(ctx context.Context, repo *repo_model.Repository, newR
 	return committer.Commit()
 }
 
-// ChangeRepositoryName changes all corresponding setting from old repository name to new one.
+// ChangeRepositoryName changes all corresponding setting from old repository name to new one.  Caller must invoke
+// LockRepositoryNames on the old and new name, and keep the lock until their database update of the repository is
+// complete.
 func ChangeRepositoryName(ctx context.Context, doer *user_model.User, repo *repo_model.Repository, newRepoName string) error {
 	log.Trace("ChangeRepositoryName: %s/%s -> %s", doer.Name, repo.Name, newRepoName)
 
 	oldRepoName := repo.Name
 
-	// Change repository directory name. We must lock the local copy of the
-	// repo so that we can atomically rename the repo path and updates the
-	// local copy's origin accordingly.
-
-	unlock := repoWorkingPool.Lock(fmt.Sprint(repo.ID))
 	if err := changeRepositoryName(ctx, repo, newRepoName); err != nil {
-		unlock()
 		return err
 	}
-	unlock()
 
 	repo.Name = newRepoName
 	notify_service.RenameRepository(ctx, doer, repo, oldRepoName)

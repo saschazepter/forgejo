@@ -12,6 +12,7 @@ import (
 	repo_model "forgejo.org/models/repo"
 	user_model "forgejo.org/models/user"
 	notify_service "forgejo.org/services/notify"
+	"forgejo.org/services/repository/locking"
 )
 
 // GenerateIssueLabels generates issue labels from a template repository
@@ -68,6 +69,9 @@ func GenerateRepository(ctx context.Context, doer, owner *user_model.User, templ
 			Limit: owner.MaxRepoCreation,
 		}
 	}
+
+	// Prevent any other identity-modifying operations on the new name until the creation is complete.
+	defer locking.LockRepositoryNames(locking.RepoName{OwnerName: owner.Name, RepositoryName: opts.Name})()
 
 	var generateRepo *repo_model.Repository
 	if err = db.WithTx(ctx, func(ctx context.Context) error {

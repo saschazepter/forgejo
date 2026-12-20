@@ -31,6 +31,7 @@ import (
 	"forgejo.org/services/packages"
 	container_service "forgejo.org/services/packages/container"
 	repo_service "forgejo.org/services/repository"
+	repo_locking "forgejo.org/services/repository/locking"
 )
 
 // RenameUser renames a user
@@ -89,6 +90,10 @@ func renameUser(ctx context.Context, u *user_model.User, newUserName string, doe
 	if err := user_model.IsUsableUsername(newUserName); err != nil {
 		return err
 	}
+
+	// Prevent any identity-modifying operations on any repositories, either under the old name, or the new name, until
+	// the rename is complete.
+	defer repo_locking.LockOwnerNames(u.Name, newUserName)()
 
 	// Check if the new username can be claimed.
 	if !doerIsAdmin {
@@ -285,6 +290,13 @@ func DeleteUser(ctx context.Context, u *user_model.User, purge bool) error {
 			}
 		}
 	}
+
+	// After all the repositories are deleted in purge, lock the owner name.  Can't occur first without an ugly change
+	// to DeleteRepositoryDirectly to prevent it from locking (otherwise the exclusive owner lock will block the
+	// per-repo lock).  There's a gap between these locks but it should be safe as long as we hold the lock throughout
+	// the DB delete operation because we're using util.RemoveAll() to remove all on-disk repos, not just those that
+	// might have been deleted outside the lock.
+	defer repo_locking.LockOwnerNames(u.Name)()
 
 	ctx, committer, err := db.TxContext(ctx)
 	if err != nil {

@@ -37,6 +37,7 @@ import (
 	"forgejo.org/services/convert"
 	"forgejo.org/services/issue"
 	repo_service "forgejo.org/services/repository"
+	repo_locking "forgejo.org/services/repository/locking"
 	wiki_service "forgejo.org/services/wiki"
 )
 
@@ -755,6 +756,12 @@ func updateBasicProperties(ctx *context.APIContext, opts api.EditRepoOption) err
 	}
 	// Check if repository name has been changed and not just a case change
 	if repo.LowerName != strings.ToLower(newRepoName) {
+		// Prevent any other identity-modifying operations on this repository and new target name.  This lock should be
+		// held until the end of the method where the DB modification is complete.
+		defer repo_locking.LockRepositoryNames(
+			repo_locking.RepoName{OwnerName: repo.OwnerName, RepositoryName: repo.Name},
+			repo_locking.RepoName{OwnerName: repo.OwnerName, RepositoryName: newRepoName},
+		)()
 		if err := repo_service.ChangeRepositoryName(ctx, ctx.Doer(), repo, newRepoName); err != nil {
 			switch {
 			case repo_model.IsErrRepoAlreadyExist(err):

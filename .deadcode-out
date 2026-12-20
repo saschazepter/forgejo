@@ -200,6 +200,7 @@ forgejo.org/modules/setting
 	onlyHS256
 
 forgejo.org/modules/sync
+	RWMutexMap.TryLock
 	StatusTable.Start
 	StatusTable.IsRunning
 

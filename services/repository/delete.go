@@ -35,6 +35,7 @@ import (
 	"forgejo.org/modules/storage"
 	actions_service "forgejo.org/services/actions"
 	federation_service "forgejo.org/services/federation"
+	"forgejo.org/services/repository/locking"
 
 	"xorm.io/builder"
 )
@@ -54,6 +55,11 @@ func DeleteRepositoryDirectly(ctx context.Context, repoID int64, opts DeleteRepo
 	if err != nil {
 		return err
 	}
+
+	// Prevent any other identity-modifying operations on the name until the delete is complete.
+	defer locking.LockRepositoryNames(
+		locking.RepoName{OwnerName: repo.OwnerName, RepositoryName: repo.Name},
+	)()
 
 	// Query the action tasks of this repo, they will be needed after they have been deleted to remove the logs
 	tasks, err := db.Find[actions_model.ActionTask](ctx, actions_model.FindTaskOptions{RepoID: repoID})

@@ -18,6 +18,7 @@ import (
 	"forgejo.org/modules/storage"
 	"forgejo.org/modules/util"
 	repo_service "forgejo.org/services/repository"
+	repo_locking "forgejo.org/services/repository/locking"
 )
 
 // RemoveOrgUser removes user from given organization.
@@ -115,6 +116,13 @@ func DeleteOrganization(ctx context.Context, org *org_model.Organization, purge 
 			return err
 		}
 	}
+
+	// After all the repositories are deleted in purge, lock the owner name.  Can't occur first without an ugly change
+	// to DeleteRepositoryDirectly to prevent it from locking (otherwise the exclusive owner lock will block the
+	// per-repo lock).  There's a gap between these locks but it should be safe as long as we hold the lock throughout
+	// the DB delete operation because we're using util.RemoveAll() to remove all on-disk repos, not just those that
+	// might have been deleted outside the lock.
+	defer repo_locking.LockOwnerNames(org.Name)()
 
 	ctx, committer, err := db.TxContext(ctx)
 	if err != nil {

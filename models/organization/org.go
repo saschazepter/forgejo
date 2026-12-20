@@ -24,6 +24,7 @@ import (
 	"forgejo.org/modules/structs"
 	"forgejo.org/modules/timeutil"
 	"forgejo.org/modules/util"
+	repo_locking "forgejo.org/services/repository/locking"
 
 	"xorm.io/builder"
 )
@@ -304,6 +305,9 @@ func CreateOrganization(ctx context.Context, org *Organization, owner *user_mode
 	if err = user_model.IsUsableUsername(org.Name); err != nil {
 		return err
 	}
+
+	// Prevent any other identity-modifying operations on the name until the create is complete.
+	defer repo_locking.LockOwnerNames(org.Name)()
 
 	isExist, err := user_model.IsUserExist(ctx, 0, org.Name)
 	if err != nil {
