@@ -97,7 +97,7 @@ func prepareRepoCommit(ctx context.Context, repo *repo_model.Repository, tmpDir,
 		log.Error("unable to expand template vars for repo README: %s, err: %v", opts.Readme, err)
 	}
 
-	if err = root.WriteFile("README.md", []byte(res), 0o644); err != nil {
+	if err = util.CreateFileInRoot(root, "README.md", []byte(res), 0o644); err != nil {
 		return fmt.Errorf("write README.md: %w", err)
 	}
 
@@ -116,7 +116,7 @@ func prepareRepoCommit(ctx context.Context, repo *repo_model.Repository, tmpDir,
 		}
 
 		if buf.Len() > 0 {
-			if err = root.WriteFile(".gitignore", buf.Bytes(), 0o644); err != nil {
+			if err = util.CreateFileInRoot(root, ".gitignore", buf.Bytes(), 0o644); err != nil {
 				return fmt.Errorf("write .gitignore: %w", err)
 			}
 		}
@@ -134,7 +134,7 @@ func prepareRepoCommit(ctx context.Context, repo *repo_model.Repository, tmpDir,
 			return fmt.Errorf("getLicense[%s]: %w", opts.License, err)
 		}
 
-		if err = root.WriteFile("LICENSE", data, 0o644); err != nil {
+		if err = util.CreateFileInRoot(root, "LICENSE", data, 0o644); err != nil {
 			return fmt.Errorf("write LICENSE: %w", err)
 		}
 	}
