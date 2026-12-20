@@ -128,6 +128,19 @@ func TestRangeDiff(t *testing.T) {
 				require.NoError(t, git.NewCommand(t.Context(), "push", "origin").AddDynamicArguments(branch).Run(&git.RunOpts{Dir: clonePath}))
 			}
 
+			if git.CheckGitVersionAtLeast("2.40") != nil {
+				// `git range-diff` added support for `--abbrev` in 2.40
+				// (https://github.com/git/git/commit/2b15969f61425afb2f1e67aa48ea73d2f10d8eb9).  Before then, the
+				// range-diff command will work but it will output only the first 7 characters of the commit ID.  This
+				// is OK, but will affect the commit links that are generated:
+				equalCommitLeftID = equalCommitLeftID[:7]
+				equalCommitRightID = equalCommitRightID[:7]
+				absentCommitLeftID = absentCommitLeftID[:7]
+				addedCommitRightID = addedCommitRightID[:7]
+				modifiedCommitLeftID = modifiedCommitLeftID[:7]
+				modifiedCommitRightID = modifiedCommitRightID[:7]
+			}
+
 			req := NewRequestf(t, "GET", "/user2/%s/range-diff/%s..%s/%s..%s", repo.Name, leftBaseCommitID, leftHeadCommitID, rightBaseCommitID, rightHeadCommitID)
 			resp := session.MakeRequest(t, req, http.StatusOK)
 			doc := NewHTMLParser(t, resp.Body)
