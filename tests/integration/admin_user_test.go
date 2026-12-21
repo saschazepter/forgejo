@@ -266,17 +266,20 @@ func TestSourceId(t *testing.T) {
 	assert.Equal(t, "@ausersourceid23@example.net", users[0].UserName)
 
 	// Now our new user should not be in the list, because we filter by source_id 0
-	req = NewRequest(t, "GET", "/api/v1/admin/users?limit=1&source_id=0").AddTokenAuth(token)
+	req = NewRequest(t, "GET", "/api/v1/admin/users?limit=100&source_id=0").AddTokenAuth(token)
 	resp = session.MakeRequest(t, req, http.StatusOK)
 	DecodeJSON(t, resp, &users)
-	assert.Len(t, users, 1)
-
-	// SQLite sorts uppercase strings differently to MYSQL and PostgreSQL
-	if setting.Database.Type.IsSQLite3() {
-		assert.Equal(t, "User44", users[0].UserName)
-	} else {
-		assert.Equal(t, "imported", users[0].UserName)
+	assert.Greater(t, len(users), 30) // specific # isn't the subject under test; just shouldn't be empty
+	names := []string{}
+	for i, u := range users {
+		names = append(names, u.UserName)
+		if u.UserName == "@ausersourceid23@example.net" {
+			assert.Fail(t, "unexpected result", "testUser23 should not be returned due to source_id=0 filter, but it was found at index %d", i)
+		}
 	}
+	// sanity check records that should exist
+	assert.Contains(t, names, "User44")
+	assert.Contains(t, names, "imported")
 
 	// Now our new user should be in the list, because we filter by source_id 23
 	req = NewRequest(t, "GET", "/api/v1/admin/users?limit=1&source_id=23").AddTokenAuth(token)
@@ -318,23 +321,25 @@ func TestAdminViewUsersSorted(t *testing.T) {
 	type testCase struct {
 		loginSource   int64
 		sortType      string
-		expectedUsers []string
+		expectedUsers [][]string
 	}
 
 	testCases := []testCase{
-		{0, "newest", []string{"User44", "imported", "user40", "user39"}},
-		{0, "oldest", []string{"user1", "user2", "user4", "user5"}},
-		{44, "recentupdate", []string{"sorttest1", "sorttest2", "sorttest3", "sorttest4"}},
-		{44, "leastupdate", []string{"sorttest10", "sorttest9", "sorttest8", "sorttest7"}},
-	}
-
-	// SQLite sorts uppercase strings differently to MYSQL and PostgreSQL
-	if setting.Database.Type.IsSQLite3() {
-		testCases = append(testCases, testCase{0, "alphabetically", []string{"User44", "imported", "the_34-user.with.all.allowedChars", "user1"}})
-		testCases = append(testCases, testCase{0, "reversealphabetically", []string{"user9", "user8", "user5", "user40"}})
-	} else {
-		testCases = append(testCases, testCase{0, "alphabetically", []string{"imported", "the_34-user.with.all.allowedChars", "user1", "user10"}})
-		testCases = append(testCases, testCase{0, "reversealphabetically", []string{"user9", "user8", "user5", "User44"}})
+		{0, "newest", [][]string{{"User44", "imported", "user40", "user39"}}},
+		{0, "oldest", [][]string{{"user1", "user2", "user4", "user5"}}},
+		{44, "recentupdate", [][]string{{"sorttest1", "sorttest2", "sorttest3", "sorttest4"}}},
+		{44, "leastupdate", [][]string{{"sorttest10", "sorttest9", "sorttest8", "sorttest7"}}},
+		{0, "alphabetically", [][]string{
+			// SQLite & older MariaDB instances don't have a linguistic `name` sorting, so we support both a
+			// binary-sorting ordering or a linguistic sorting ordering as valid test outputs:
+			{"User44", "imported", "the_34-user.with.all.allowedChars", "user1"},
+			{"imported", "the_34-user.with.all.allowedChars", "user1", "user10"},
+		}},
+		{0, "reversealphabetically", [][]string{
+			// Same as "alphabetically", two valid outputs:
+			{"user9", "user8", "user5", "user40"},
+			{"user9", "user8", "user5", "User44"},
+		}},
 	}
 
 	for _, testCase := range testCases {
@@ -350,8 +355,10 @@ func TestAdminViewUsersSorted(t *testing.T) {
 		var users []api.User
 		DecodeJSON(t, resp, &users)
 		assert.Len(t, users, 4)
-		for i, user := range users {
-			assert.Equalf(t, testCase.expectedUsers[i], user.UserName, "Sort type: %s, index %d", testCase.sortType, i)
+		usernames := []string{}
+		for _, user := range users {
+			usernames = append(usernames, user.UserName)
 		}
+		assert.Contains(t, testCase.expectedUsers, usernames)
 	}
 }
