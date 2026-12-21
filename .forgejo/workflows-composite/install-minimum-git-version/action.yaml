@@ -20,3 +20,11 @@ runs:
         apt-get -q install --allow-downgrades -y -qq /tmp/git-man.deb
         apt-get -q install --allow-downgrades -y -qq /tmp/git.deb
         apt-get -q install --allow-downgrades -y -qq /tmp/git-lfs.deb
+
+        EXPECTED="git version 2.34.1"
+        WAS=$(git --version)
+        if [[ $WAS != $EXPECTED ]];
+        then
+          echo "Expected $EXPECTED, but was $WAS"
+          exit 1
+        fi
