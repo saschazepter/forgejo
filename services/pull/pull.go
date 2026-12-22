@@ -5,6 +5,7 @@ package pull
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"regexp"
@@ -39,6 +40,8 @@ import (
 // TODO: use clustered lock (unique queue? or *abuse* cache)
 var pullWorkingPool = sync.MutexMap{}
 
+var ErrBaseIsNotBranch = errors.New("reference is not a branch")
+
 // NewPullRequest creates new pull request with labels for repository.
 func NewPullRequest(ctx context.Context, repo *repo_model.Repository, issue *issues_model.Issue, labelIDs []int64, uuids []string, pr *issues_model.PullRequest, assigneeIDs []int64) error {
 	// Check if the doer is not blocked by the repository's owner.
@@ -67,6 +70,10 @@ func NewPullRequest(ctx context.Context, repo *repo_model.Repository, issue *iss
 		return err
 	}
 	defer baseGitRepo.Close()
+
+	if !baseGitRepo.IsBranchExist(pr.BaseBranch) {
+		return fmt.Errorf("base %q: %w", pr.BaseBranch, ErrBaseIsNotBranch)
+	}
 
 	var reviewNotifiers []*issue_service.ReviewRequestNotifier
 	if err := db.WithTx(ctx, func(ctx context.Context) error {

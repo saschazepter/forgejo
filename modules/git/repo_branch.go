@@ -207,8 +207,7 @@ func (repo *Repository) IsBranchExist(name string) bool {
 	if repo == nil || name == "" {
 		return false
 	}
-
-	return repo.IsReferenceExist(BranchPrefix + name)
+	return IsBranchExist(repo.Ctx, repo.Path, name)
 }
 
 // GetBranchNames returns branches from the repository, skipping "skip" initial branches and
