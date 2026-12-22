@@ -218,7 +218,7 @@ func innerToRepo(ctx stdCtx.Context, repo *repo_model.Repository, permissionInRe
 		LanguagesURL:                  repoAPIURL + "/languages",
 		Stars:                         repo.NumStars,
 		Forks:                         repo.NumForks,
-		Watchers:                      repo.NumWatches,
+		Watchers:                      repo.NumWatches(ctx),
 		OpenIssues:                    repo.NumOpenIssues(ctx),
 		OpenPulls:                     repo.NumOpenPulls(ctx),
 		Releases:                      int(numReleases),

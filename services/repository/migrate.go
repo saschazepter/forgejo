@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"forgejo.org/models/db"
-	"forgejo.org/models/organization"
 	repo_model "forgejo.org/models/repo"
 	user_model "forgejo.org/models/user"
 	"forgejo.org/modules/git"
@@ -31,15 +30,7 @@ func MigrateRepositoryGitData(ctx context.Context, u *user_model.User,
 ) (*repo_model.Repository, error) {
 	repoPath := repo_model.RepoPath(u.Name, opts.RepoName)
 
-	if u.IsOrganization() {
-		t, err := organization.OrgFromUser(u).GetOwnerTeam(ctx)
-		if err != nil {
-			return nil, err
-		}
-		repo.NumWatches = t.NumMembers
-	} else {
-		repo.NumWatches = 1
-	}
+	repo_model.InvalidateNumWatches(ctx, repo.ID)
 
 	migrateTimeout := time.Duration(setting.Git.Timeout.Migrate) * time.Second
 

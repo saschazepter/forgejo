@@ -118,7 +118,7 @@ func TestRepository_GetWatchers(t *testing.T) {
 	repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1})
 	watchers, err := repo_model.GetRepoWatchers(db.DefaultContext, repo.ID, db.ListOptions{Page: 1})
 	require.NoError(t, err)
-	assert.Len(t, watchers, repo.NumWatches)
+	assert.Len(t, watchers, repo.NumWatches(t.Context()))
 	for _, watcher := range watchers {
 		unittest.AssertExistsAndLoadBean(t, &repo_model.Watch{UserID: watcher.ID, RepoID: repo.ID})
 	}
@@ -204,11 +204,11 @@ func TestWatchIfAutoWatchNewRepos(t *testing.T) {
 	repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1})
 	watchers, err := repo_model.GetRepoWatchers(db.DefaultContext, repo.ID, db.ListOptions{Page: 1})
 	require.NoError(t, err)
-	assert.Len(t, watchers, repo.NumWatches)
+	assert.Len(t, watchers, repo.NumWatches(t.Context()))
 
 	setting.Service.AutoWatchNewRepos = false
 
-	prevCount := repo.NumWatches
+	prevCount := repo.NumWatches(t.Context())
 
 	// Must not add watch
 	require.NoError(t, repo_model.WatchIfAutoWatchNewRepos(db.DefaultContext, 8, 1))
@@ -267,11 +267,11 @@ func TestWatchIfAutoWatchOnChanges(t *testing.T) {
 	repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1})
 	watchers, err := repo_model.GetRepoWatchers(db.DefaultContext, repo.ID, db.ListOptions{Page: 1})
 	require.NoError(t, err)
-	assert.Len(t, watchers, repo.NumWatches)
+	assert.Len(t, watchers, repo.NumWatches(t.Context()))
 
 	setting.Service.AutoWatchOnChanges = false
 
-	prevCount := repo.NumWatches
+	prevCount := repo.NumWatches(t.Context())
 
 	// Must not add watch
 	require.NoError(t, repo_model.WatchIfAutoWatchOnChanges(db.DefaultContext, 8, 1))

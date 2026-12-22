@@ -1,3 +1,4 @@
+{{$numWatches := (.Repository.NumWatches ctx)}}
 {{if $.IsSigned}}
 	<div class="dialog-dropdown" id="watch-button">
 		<button class="ui labeled button" command="toggle-popover" commandfor="watch-options-dropdown">
@@ -7,9 +8,9 @@
 				{{svg "octicon-triangle-down" 14}}
 			</div>
 			<a class="ui basic label" href="{{.RepoLink}}/watchers"
-				aria-label="{{ctx.Locale.TrPluralString .Repository.NumWatches "watch.n_watchers" (printf "%d" .Repository.NumWatches)}}"
+				aria-label="{{ctx.Locale.TrPluralString $numWatches "watch.n_watchers" (printf "%d" $numWatches)}}"
 				>
-				{{CountFmt .Repository.NumWatches}}
+				{{CountFmt $numWatches}}
 			</a>
 		</button>
 		<dialog popover id="watch-options-dropdown">
@@ -49,9 +50,9 @@
 			{{svg "octicon-eye"}}<span class="text not-mobile">{{ctx.Locale.Tr "repo.watch"}}</span>
 		</div>
 		<a class="ui basic label" href="{{.RepoLink}}/watchers"
-			aria-label="{{ctx.Locale.TrPluralString .Repository.NumWatches "watch.n_watchers" (printf "%d" .Repository.NumWatches)}}"
+			aria-label="{{ctx.Locale.TrPluralString $numWatches "watch.n_watchers" (printf "%d" $numWatches)}}"
 			>
-			{{CountFmt .Repository.NumWatches}}
+			{{CountFmt $numWatches}}
 		</a>
 	</div>
 {{end}}

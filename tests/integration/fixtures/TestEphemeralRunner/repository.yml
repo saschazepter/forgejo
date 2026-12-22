@@ -6,7 +6,6 @@
   lower_name: test_ephemeral_runner
   name: test_ephemeral_runner
   default_branch: main
-  num_watches: 0
   num_stars: 0
   num_forks: 0
   num_milestones: 0
