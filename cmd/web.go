@@ -149,7 +149,7 @@ func serveInstall(_ context.Context, ctx *cli.Command) error {
 		}
 	}
 	c := install.Routes()
-	err := listen(c, false)
+	err := listen(c, listenModeInstaller)
 	if err != nil {
 		log.Critical("Unable to open listener for installer. Is Forgejo already running?")
 		graceful.GetManager().DoGracefulShutdown()
@@ -219,7 +219,7 @@ func serveInstalled(_ context.Context, ctx *cli.Command) error {
 
 	// Set up Chi routes
 	webRoutes := routers.NormalRoutes()
-	err := listen(webRoutes, true)
+	err := listen(webRoutes, listenModeStandard)
 	if err != nil {
 		log.Critical("Unable to open listener for web server: %s", err.Error())
 		graceful.GetManager().DoGracefulShutdown()
@@ -312,7 +312,16 @@ func setPort(port string) error {
 	return nil
 }
 
-func listen(m http.Handler, handleRedirector bool) error {
+type listenMode int
+
+const (
+	// Listen is being used to run the application.
+	listenModeStandard listenMode = iota
+	// Listen is being used for the installer page.
+	listenModeInstaller
+)
+
+func listen(m http.Handler, listenMode listenMode) error {
 	listenAddr := setting.HTTPAddr
 	if setting.Protocol != setting.HTTPUnix && setting.Protocol != setting.FCGIUnix {
 		listenAddr = net.JoinHostPort(listenAddr, setting.HTTPPort)
@@ -324,39 +333,41 @@ func listen(m http.Handler, handleRedirector bool) error {
 	// A user may fix the configuration mistake when they see this log.
 	// And this is also very helpful to maintainers to provide help to users to resolve their configuration problems.
 	log.Info("AppURL(ROOT_URL): %s", setting.AppURL)
-	log.Info("Internal UNIX listener: unix://%s", setting.InternalListenerPath)
 
 	if setting.LFS.StartServer {
 		log.Info("LFS server enabled")
 	}
 
-	internalListenerFolder := path.Dir(setting.InternalListenerPath)
-	err := os.MkdirAll(internalListenerFolder, 0o700)
-	if err != nil {
-		return fmt.Errorf("failed to create directory for INTERNAL_LISTENER_PATH: %w", err)
-	}
-
-	err = os.Chmod(internalListenerFolder, 0o700)
-	if err != nil {
-		return fmt.Errorf("failed to chmod directory for INTERNAL_LISTENER_PATH: %w", err)
-	}
-
 	var serverGroup errgroup.Group
-	serverGroup.Go(func() error {
-		internalRoutes := routers.InternalRoutes()
-		err := runHTTP("unix", setting.InternalListenerPath, "Internal Web", internalRoutes, false)
+	if listenMode == listenModeStandard {
+		log.Info("Internal UNIX listener: unix://%s", setting.InternalListenerPath)
+
+		internalListenerFolder := path.Dir(setting.InternalListenerPath)
+		err := os.MkdirAll(internalListenerFolder, 0o700)
 		if err != nil {
-			log.Critical("Failed to start internal server: %e", err)
+			return fmt.Errorf("failed to create directory for INTERNAL_LISTENER_PATH: %w", err)
 		}
 
-		return err
-	})
+		err = os.Chmod(internalListenerFolder, 0o700)
+		if err != nil {
+			return fmt.Errorf("failed to chmod directory for INTERNAL_LISTENER_PATH: %w", err)
+		}
+
+		serverGroup.Go(func() error {
+			internalRoutes := routers.InternalRoutes()
+			err := runHTTP("unix", setting.InternalListenerPath, "Internal Web", internalRoutes, false)
+			if err != nil {
+				log.Critical("Failed to start internal server: %e", err)
+			}
+			return err
+		})
+	}
 
 	serverGroup.Go(func() error {
 		var err error
 		switch setting.Protocol {
 		case setting.HTTP:
-			if handleRedirector {
+			if listenMode == listenModeStandard {
 				NoHTTPRedirector()
 			}
 			err = runHTTP("tcp", listenAddr, "Web", m, setting.UseProxyProtocol)
@@ -365,7 +376,7 @@ func listen(m http.Handler, handleRedirector bool) error {
 				err = runACME(listenAddr, m)
 				break
 			}
-			if handleRedirector {
+			if listenMode == listenModeStandard {
 				if setting.RedirectOtherPort {
 					go runHTTPRedirector()
 				} else {
@@ -374,17 +385,17 @@ func listen(m http.Handler, handleRedirector bool) error {
 			}
 			err = runHTTPS("tcp", listenAddr, "Web", setting.CertFile, setting.KeyFile, m, setting.UseProxyProtocol, setting.ProxyProtocolTLSBridging)
 		case setting.FCGI:
-			if handleRedirector {
+			if listenMode == listenModeStandard {
 				NoHTTPRedirector()
 			}
 			err = runFCGI("tcp", listenAddr, "FCGI Web", m, setting.UseProxyProtocol)
 		case setting.HTTPUnix:
-			if handleRedirector {
+			if listenMode == listenModeStandard {
 				NoHTTPRedirector()
 			}
 			err = runHTTP("unix", listenAddr, "Web", m, setting.UseProxyProtocol)
 		case setting.FCGIUnix:
-			if handleRedirector {
+			if listenMode == listenModeStandard {
 				NoHTTPRedirector()
 			}
 			err = runFCGI("unix", listenAddr, "Web", m, setting.UseProxyProtocol)
@@ -398,7 +409,7 @@ func listen(m http.Handler, handleRedirector bool) error {
 		return err
 	})
 
-	err = serverGroup.Wait()
+	err := serverGroup.Wait()
 	log.Info("HTTP Listener: %s Closed", listenAddr)
 	return err
 }

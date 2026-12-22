@@ -67,15 +67,23 @@ func DelegateToMainApp() {
 	}
 }
 
-// RunMainAppWithStdin runs the subcommand and returns its standard output. Any returned error will usually be of type *ExitError. If c.Stderr was nil, Output populates ExitError.Stderr.
+// MainAppCommand builds a command to be run which will execute our own test executable, but pass through
+// DelegateToMainApp to actually operate as-if it is running the app binary.
+func MainAppCommand(ctx context.Context, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, os.Args[0], args...)
+	cmd.Env = append(os.Environ(),
+		"GIT_DIR=", // signal DelegateToMainApp that we want to run main
+	)
+	return cmd
+}
+
+// RunMainAppWithStdin runs the subcommand and returns its standard output. Any returned error will usually be of type
+// *ExitError. If c.Stderr was nil, Output populates ExitError.Stderr.
 func RunMainAppWithStdin(stdin io.Reader, subcommand string, args ...string) (string, error) {
 	// running the main app directly will very likely mess with the testing setup (logger & co.)
 	// hence we run it as a subprocess and capture its output
 	args = append([]string{"--config", setting.CustomConf, subcommand}, args...)
-	cmd := exec.Command(os.Args[0], args...)
-	cmd.Env = append(os.Environ(),
-		"GIT_DIR=", // signal DelegateToMainApp that we want to run main
-	)
+	cmd := MainAppCommand(context.Background(), args...)
 	cmd.Stdin = stdin
 	out, err := cmd.Output()
 	if ee, ok := err.(*exec.ExitError); ok {
