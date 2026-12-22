@@ -267,6 +267,15 @@ func detectWorkflows(ctx context.Context, input *NotifyInput, gitRepo *git.Repos
 			}
 			return nil, nil, fmt.Errorf("gitRepo.GetCommit: %w", err)
 		}
+
+		// Pull requests cannot be created unless their base reference is a branch.  But, in case a pull request already
+		// existed before this restriction was added, or there's some other mechanism that can change this state (e.g.
+		// delete a branch that shadowed a name, and still have a PR open that uses that name) sanity-check this
+		// condition as it is security-sensitive.
+		if !git.IsBranchExist(ctx, input.Repo.RepoPath(), input.PullRequest.BaseBranch) {
+			return nil, nil, fmt.Errorf("base branch %q for PR ID=%d is not a branch", input.PullRequest.BaseBranch, input.PullRequest.ID)
+		}
+
 		baseWorkflows, _, err := actions_module.DetectWorkflows(gitRepo, baseCommit, input.Event, input.Payload, false)
 		if err != nil {
 			return nil, nil, fmt.Errorf("DetectWorkflows: %w", err)

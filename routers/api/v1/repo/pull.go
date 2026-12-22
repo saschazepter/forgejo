@@ -575,6 +575,9 @@ func CreatePullRequest(ctx *context.APIContext) {
 		} else if repo_model.IsErrUserDoesNotHaveAccessToRepo(err) {
 			ctx.Error(http.StatusBadRequest, "UserDoesNotHaveAccessToRepo", err)
 			return
+		} else if errors.Is(err, pull_service.ErrBaseIsNotBranch) {
+			ctx.Error(http.StatusUnprocessableEntity, "BaseIsNotBranch", err)
+			return
 		}
 		ctx.Error(http.StatusInternalServerError, "NewPullRequest", err)
 		return
