@@ -49,7 +49,7 @@ func TestBlockUser(t *testing.T) {
 		require.NoError(t, repo_model.WatchRepoExplicitly(db.DefaultContext, blockedUser.ID, repo.ID, repo_model.WatchAllSelection))
 
 		repo = unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{OwnerID: doer.ID})
-		oldNumWatchers := repo.NumWatches
+		oldNumWatchers := repo.NumWatches(t.Context())
 
 		require.NoError(t, BlockUser(db.DefaultContext, doer.ID, blockedUser.ID))
 
@@ -58,7 +58,7 @@ func TestBlockUser(t *testing.T) {
 
 		// Ensure the watcher count was reduced by one.
 		repo = unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{OwnerID: doer.ID})
-		require.Equal(t, oldNumWatchers-1, repo.NumWatches)
+		require.Equal(t, oldNumWatchers-1, repo.NumWatches(t.Context()))
 	})
 
 	t.Run("Collaboration", func(t *testing.T) {

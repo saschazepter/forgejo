@@ -5,7 +5,6 @@
   lower_name: repo1000
   name: repo1000
   default_branch: master
-  num_watches: 0
   num_stars: 0
   num_forks: 0
   num_milestones: 0

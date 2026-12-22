@@ -5,7 +5,6 @@
   lower_name: test_assign_project_repo
   name: test_assign_project_repo
   default_branch: master
-  num_watches: 4
   num_stars: 0
   num_forks: 0
   num_milestones: 3
