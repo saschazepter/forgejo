@@ -33,6 +33,9 @@ const (
 	KeyTypeDeploy
 	// KeyTypePrincipal specifies the authorized principal key
 	KeyTypePrincipal
+	// If KeyType is ever extended, note that there are cases where "!= KeyTypePrincipal" is used to search for all keys
+	// that can be used for SSH.  Don't add another key type without addressing those -- or just create a new table if
+	// there's some new concept that needs to be stored.
 )
 
 // PublicKey represents a user or deploy SSH public key.
@@ -160,7 +163,7 @@ func SearchPublicKeyForSSH(ctx context.Context, inputKey ssh.PublicKey) (*Public
 
 	key := new(PublicKey)
 	has, err := db.GetEngine(ctx).
-		Where("fingerprint = ?", fingerprint).
+		Where("fingerprint = ? AND type != ?", fingerprint, KeyTypePrincipal). // fingerprint IS NULL on principals so type check is redundant, but for safety
 		Get(key)
 	if err != nil {
 		return nil, err
@@ -181,12 +184,11 @@ func SearchPublicKeyForSSH(ctx context.Context, inputKey ssh.PublicKey) (*Public
 	return key, nil
 }
 
-// SearchPublicKeyByContentExact searches content
-// and returns public key found.
-func SearchPublicKeyByContentExact(ctx context.Context, content string) (*PublicKey, error) {
+// SearchForPrincipal searches content for an exact value of a principal and returns the PublicKey row.
+func SearchForPrincipal(ctx context.Context, content string) (*PublicKey, error) {
 	key := new(PublicKey)
 	has, err := db.GetEngine(ctx).
-		Where("content = ?", content).
+		Where("content = ? AND type = ?", content, KeyTypePrincipal).
 		Get(key)
 	if err != nil {
 		return nil, err

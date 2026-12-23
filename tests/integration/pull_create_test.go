@@ -131,6 +131,22 @@ func TestPullCreate(t *testing.T) {
 	})
 }
 
+// Git can resolve this describe-style (e.g. `git describe`) name to user2/repo1's master commit even though no branch
+// has this name; Forgejo has to be careful to not treat this as a branch.
+// https://git-scm.com/docs/gitrevisions#Documentation/gitrevisions.txt-describeOutputegv1742-679-g3bee7fb
+const describeOutputBase = "main-1-g65f1bf27bc3bf70f64657658635e66094edbcb4d"
+
+func TestPullCreateRequiresBranchBase(t *testing.T) {
+	defer tests.PrepareTestEnv(t)()
+	session := loginUser(t, "user2")
+
+	req := NewRequestWithValues(t, http.MethodPost, "/user2/repo1/compare/"+describeOutputBase+"...pr-to-update", map[string]string{
+		"title": "Pull request against a commit",
+	})
+	resp := session.MakeRequest(t, req, http.StatusBadRequest)
+	assert.Contains(t, resp.Body.String(), "reference is not a branch")
+}
+
 func TestPullCreateWithPullTemplate(t *testing.T) {
 	onApplicationRun(t, func(t *testing.T, u *url.URL) {
 		baseUser := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 1})

@@ -164,7 +164,7 @@ func TestCreateRepository(t *testing.T) {
 }
 
 func TestPrepareRepoCommit(t *testing.T) {
-	repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1})
+	repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 2})
 	repo.Description = "Hello, world!\n\nThis is the description.\n"
 	require.NoError(t, repo.LoadOwner(t.Context()))
 
@@ -181,7 +181,7 @@ func TestPrepareRepoCommit(t *testing.T) {
 
 		readme, err := os.ReadFile(filepath.Join(tmpDir, "README.md"))
 		require.NoError(t, err)
-		assert.Equal(t, "# repo1\n\nHello, world!\n\nThis is the description.\n", string(readme))
+		assert.Equal(t, "# repo2\n\nHello, world!\n\nThis is the description.\n", string(readme))
 	})
 
 	// prepareRepoCommit is supposed to be run with an empty repository passed in to the `repoPath` argument.  But in
@@ -202,12 +202,37 @@ func TestPrepareRepoCommit(t *testing.T) {
 		}}))
 
 		err := prepareRepoCommit(t.Context(), repo, prepareRepoRoot, fakeRepoRoot, testRepoOptions)
-		require.ErrorContains(t, err, "path escapes from parent")
+		require.ErrorContains(t, err, "file exists")
 	}
 	t.Run("Root constrained", func(t *testing.T) {
 		for _, filename := range []string{"README.md", ".gitignore", "LICENSE"} {
 			t.Run(filename, func(t *testing.T) {
 				rootConstrainedTest(t, filename)
+			})
+		}
+	})
+
+	// Similar to "Root constrained" tests, but with symlinks inside the repository root.
+	internalSymlinkTest := func(t *testing.T, filename string) {
+		fakeRepoRoot := t.TempDir()
+		prepareRepoRoot := t.TempDir()
+
+		require.NoError(t, git.InitRepository(t.Context(), fakeRepoRoot, false, git.Sha1ObjectFormat.Name()))
+		require.NoError(t, os.Symlink(filepath.Join(fakeRepoRoot, "internal.sh"), filepath.Join(fakeRepoRoot, filename)))
+		require.NoError(t, git.AddChanges(fakeRepoRoot, true))
+		require.NoError(t, git.CommitChanges(fakeRepoRoot, git.CommitChangesOptions{Message: "Import", Committer: &git.Signature{
+			Email: "jane@example.com",
+			Name:  "Jane",
+			When:  time.Now(),
+		}}))
+
+		err := prepareRepoCommit(t.Context(), repo, prepareRepoRoot, fakeRepoRoot, testRepoOptions)
+		require.ErrorContains(t, err, "file exists")
+	}
+	t.Run("Internal symlink constrained", func(t *testing.T) {
+		for _, filename := range []string{"README.md", ".gitignore", "LICENSE"} {
+			t.Run(filename, func(t *testing.T) {
+				internalSymlinkTest(t, filename)
 			})
 		}
 	})
