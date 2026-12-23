@@ -145,7 +145,6 @@ type Repository struct {
 	DefaultBranch       string
 	WikiBranch          string
 
-	NumWatches          int
 	NumStars            int
 	NumForks            int
 	NumMilestones       int `xorm:"NOT NULL DEFAULT 0"`
@@ -972,6 +971,7 @@ const (
 	countIssuesClosed = repoCacheKeyBase("CountIssuesClosed")
 	countPulls        = repoCacheKeyBase("CountPulls")
 	countPullsClosed  = repoCacheKeyBase("CountPullsClosed")
+	countWatches      = repoCacheKeyBase("CountWatches")
 )
 
 func repoCacheKey(cacheKeyBase repoCacheKeyBase, repoID int64) string {
@@ -1039,6 +1039,31 @@ func UpdateRepoIssueNumbers(ctx context.Context, repoID int64, isPull, isClosed 
 		cache.Remove(repoCacheKey(cacheKeyBase, repoID))
 	})
 	return nil
+}
+
+func (repo *Repository) NumWatches(ctx context.Context) int {
+	num, err := cache.GetInt(repoCacheKey(countWatches, repo.ID), func() (int, error) {
+		count, err := db.GetEngine(ctx).Table(&Watch{}).
+			Where(builder.Eq{"repo_id": repo.ID}).
+			And(BuilderWatchAnything()).Count()
+		if err != nil {
+			return 0, fmt.Errorf("query error: %v", err)
+		}
+		return int(count), nil
+	})
+	if err != nil {
+		log.Error("failed to retrieve NumWatches: %v", err)
+		return 0
+	}
+	return num
+}
+
+func InvalidateNumWatches(ctx context.Context, repoID ...int64) {
+	db.AfterTx(ctx, func() {
+		for _, id := range repoID {
+			cache.Remove(repoCacheKey(countWatches, id))
+		}
+	})
 }
 
 // Bulk load of all the repo_model.Repository objects for the repository resources that can be accessed by the given

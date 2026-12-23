@@ -6,7 +6,6 @@
   name: repo1001
   default_branch: master
   original_url: https://:TOKEN@example.com/example/example.git
-  num_watches: 0
   num_stars: 0
   num_forks: 0
   num_milestones: 0

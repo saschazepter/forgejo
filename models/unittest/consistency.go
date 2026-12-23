@@ -88,17 +88,7 @@ func init() {
 			AssertExistsAndLoadMap(t, "repository", builder.Eq{"id": repo.int("ForkID")})
 		}
 
-		actual := GetCountByCond(t, "watch", builder.Eq{"repo_id": repo.int("ID")}.
-			// This could be BuilderWatchAnything() but that would introduce an import cycle.
-			And(builder.Or(
-				builder.Eq{"`watch`.watch_selection_issues": true},
-				builder.Eq{"`watch`.watch_selection_pull_requests": true},
-				builder.Eq{"`watch`.watch_selection_releases": true},
-			)))
-		assert.EqualValues(t, repo.int("NumWatches"), actual,
-			"Unexpected number of watches for repo id: %d", repo.int("ID"))
-
-		actual = GetCountByCond(t, "milestone", builder.Eq{"is_closed": true, "repo_id": repo.int("ID")})
+		actual := GetCountByCond(t, "milestone", builder.Eq{"is_closed": true, "repo_id": repo.int("ID")})
 		assert.EqualValues(t, repo.int("NumClosedMilestones"), actual,
 			"Unexpected number of closed milestones for repo id: %d", repo.int("ID"))
 	}

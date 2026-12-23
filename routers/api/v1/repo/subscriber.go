@@ -55,6 +55,6 @@ func ListSubscribers(ctx *context.APIContext) {
 		users[i] = convert.ToUser(ctx, subscriber, ctx.Doer())
 	}
 
-	ctx.SetTotalCountHeader(int64(ctx.Repo().Repository.NumWatches))
+	ctx.SetTotalCountHeader(int64(ctx.Repo().Repository.NumWatches(ctx)))
 	ctx.JSON(http.StatusOK, users)
 }

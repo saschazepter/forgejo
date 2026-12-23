@@ -61,10 +61,6 @@ func StatsCorrectSQL(ctx context.Context, sql any, ids ...any) error {
 	return err
 }
 
-func repoStatsCorrectNumWatches(ctx context.Context, id int64) error {
-	return StatsCorrectSQL(ctx, "UPDATE `repository` SET num_watches=(SELECT COUNT(*) FROM `watch` WHERE repo_id=? AND (watch_selection_issues=? OR watch_selection_pull_requests=? OR watch_selection_releases=?)) WHERE id=?", id, true, true, true, id)
-}
-
 func repoStatsCorrectNumStars(ctx context.Context, id int64) error {
 	return StatsCorrectSQL(ctx, "UPDATE `repository` SET num_stars=(SELECT COUNT(*) FROM `star` WHERE repo_id=?) WHERE id=?", id, id)
 }
@@ -141,12 +137,6 @@ func CheckRepoStats(ctx context.Context) error {
 	log.Trace("Doing: CheckRepoStats")
 
 	checkers := []*repoChecker{
-		// Repository.NumWatches
-		{
-			statsQuery("SELECT repo.id FROM `repository` repo WHERE repo.num_watches!=(SELECT COUNT(*) FROM `watch` WHERE repo_id=repo.id AND (watch_selection_issues=? OR watch_selection_pull_requests=? OR watch_selection_releases=?))", true, true, true),
-			repoStatsCorrectNumWatches,
-			"repository count 'num_watches'",
-		},
 		// Repository.NumStars
 		{
 			statsQuery("SELECT repo.id FROM `repository` repo WHERE repo.num_stars!=(SELECT COUNT(*) FROM `star` WHERE repo_id=repo.id)"),
@@ -249,7 +239,6 @@ func UpdateRepoStats(ctx context.Context, id int64) error {
 	var err error
 
 	for _, f := range []func(ctx context.Context, id int64) error{
-		repoStatsCorrectNumWatches,
 		repoStatsCorrectNumStars,
 		repoStatsCorrectNumIssues,
 		repoStatsCorrectNumPulls,

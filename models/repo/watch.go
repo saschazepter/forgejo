@@ -63,7 +63,7 @@ var (
 type Watch struct {
 	ID     int64       `xorm:"pk autoincr"`
 	UserID int64       `xorm:"UNIQUE(watch)"`
-	RepoID int64       `xorm:"UNIQUE(watch)"`
+	RepoID int64       `xorm:"UNIQUE(watch) INDEX"`
 	Source WatchSource `xorm:"BOOL DEFAULT TRUE"`
 	// In the next PR there will be another mode here, choosing the user preset or a custom selection.
 	// TODO: figure out whether the user preset should count as watching
@@ -164,7 +164,7 @@ func updateWatchRepo(ctx context.Context, oldWatch Watch, source WatchSource, wa
 	// But that would only save some db space and we never go into that state when we've been in a different one at some point.
 
 	if repodiff != 0 {
-		_, err = db.GetEngine(ctx).Exec("UPDATE `repository` SET num_watches = num_watches + ? WHERE id = ?", repodiff, oldWatch.RepoID)
+		InvalidateNumWatches(ctx, oldWatch.RepoID)
 	}
 	return err
 }

@@ -7,7 +7,6 @@
   description: ''
   website: ''
   default_branch: main
-  num_watches: 1
   num_stars: 0
   num_forks: 0
   is_private: false
@@ -26,7 +25,6 @@
   description: Another _place_ for abusive content.
   website: ''
   default_branch: main
-  num_watches: 1
   num_stars: 0
   num_forks: 0
   is_private: false
