@@ -1722,6 +1722,8 @@ func CompareAndPullRequestPost(ctx *context.Context) {
 				return
 			}
 			ctx.JSONError(flashError)
+		case errors.Is(err, pull_service.ErrBaseIsNotBranch):
+			ctx.Error(http.StatusBadRequest, fmt.Sprintf("ErrBaseIsNotBranch: %s", err.Error()))
 		default:
 			// It's an unexpected error.
 			// If it happens, we should add another case to handle it.

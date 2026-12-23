@@ -365,6 +365,20 @@ func TestAPICreatePullSameRepoSuccess(t *testing.T) {
 	assert.Equal(t, "65f1bf27bc3bf70f64657658635e66094edbcb4d", pull.MergeBase)
 }
 
+func TestAPICreatePullRequiresBranchBase(t *testing.T) {
+	defer tests.PrepareTestEnv(t)()
+	session := loginUser(t, "user2")
+	token := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeWriteRepository)
+
+	req := NewRequestWithJSON(t, http.MethodPost, "/api/v1/repos/user2/repo1/pulls", &api.CreatePullRequestOption{
+		Head:  "pr-to-update",
+		Base:  describeOutputBase,
+		Title: "Pull request against a commit",
+	}).AddTokenAuth(token)
+	resp := MakeRequest(t, req, http.StatusUnprocessableEntity)
+	assert.Contains(t, resp.Body.String(), "reference is not a branch")
+}
+
 func TestAPICreatePullWithFieldsSuccess(t *testing.T) {
 	defer tests.PrepareTestEnv(t)()
 	// repo10 have code, pulls units.
