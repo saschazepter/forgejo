@@ -1,0 +1,47 @@
+- id: 100
+  repo_id: 40
+  index: 1
+  poster_id: 2
+  original_author_id: 0
+  name: This is an issue on a public repo in a private org
+  content: 'Yada yada yada.'
+  milestone_id: 0
+  priority: 0
+  is_closed: false
+  is_pull: false
+  num_comments: 0
+  created_unix: 1764879458
+  updated_unix: 1764879458
+  is_locked: false
+
+- id: 101
+  repo_id: 39
+  index: 1
+  poster_id: 2
+  original_author_id: 0
+  name: This is an issue on a public repo in a limited org
+  content: 'Yada yada yada.'
+  milestone_id: 0
+  priority: 0
+  is_closed: false
+  is_pull: false
+  num_comments: 0
+  created_unix: 1764879458
+  updated_unix: 1764879458
+  is_locked: false
+
+- id: 102
+  repo_id: 32
+  index: 10
+  poster_id: 2
+  original_author_id: 0
+  name: This is an issue on a public repo in a public org
+  content: 'Yada yada yada.'
+  milestone_id: 0
+  priority: 0
+  is_closed: false
+  is_pull: false
+  num_comments: 0
+  created_unix: 1764879458
+  updated_unix: 1764879458
+  is_locked: false
