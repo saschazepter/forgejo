@@ -75,9 +75,6 @@ var ignoredErrorMessage = []string{
 	`Notify() [E] an error occurred while executing the DeleteRelease actions method: gitRepo.GetCommit: object does not exist [id: refs/tags/delete-tag, rel_path: ]`,
 	`Notify() [E] an error occurred while executing the PushCommits actions method: gitRepo.GetCommit: object does not exist [id: refs/tags/delete-tag, rel_path: ]`,
 
-	// TestAPIGenerateRepo
-	`Notify() [E] an error occurred while executing the CreateRepository actions method: gitRepo.GetCommit: object does not exist [id: , rel_path: ]`,
-
 	// TestAPIPullUpdateByRebase
 	`:testPR() [E] Unable to GetPullRequestByID[`,
 	`:PullRequestSynchronized() [E] LoadAttributes: getRepositoryByID `,
