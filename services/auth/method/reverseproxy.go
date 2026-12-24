@@ -113,17 +113,21 @@ func (r *ReverseProxy) Verify(req *http.Request, w http.ResponseWriter, sess aut
 		return &auth.AuthenticationError{Error: fmt.Errorf("reverse proxy authentication internal error: the CaptureOriginalRemoteAddr HTTP middleware is missing on this request")}
 	}
 
-	host, _, err := net.SplitHostPort(remoteAddr)
-	if err != nil {
-		return &auth.AuthenticationError{Error: fmt.Errorf("reverse proxy error: remote address %q could not be parsed: %w", remoteAddr, err)}
-	}
+	// If the HTTP server protocol used is via UNIX domain sockets, then the remoteAddr will be "@".
+	// To avoid parsing issues, don't check the reverse proxy if that is the case.
+	if remoteAddr != "@" {
+		host, _, err := net.SplitHostPort(remoteAddr)
+		if err != nil {
+			return &auth.AuthenticationError{Error: fmt.Errorf("reverse proxy error: remote address %q could not be parsed: %w", remoteAddr, err)}
+		}
 
-	if setting.ReverseProxyTrustedProxiesTester == nil {
-		return &auth.AuthenticationError{Error: fmt.Errorf("reverse proxy settings not loaded")}
-	} else if ip := net.ParseIP(host); ip == nil {
-		return &auth.AuthenticationError{Error: fmt.Errorf("reverse proxy error: remote address %q could not be parsed as IP address", host)}
-	} else if !setting.ReverseProxyTrustedProxiesTester.IsTrustedProxy(ip) {
-		return &auth.AuthenticationNotAttempted{}
+		if setting.ReverseProxyTrustedProxiesTester == nil {
+			return &auth.AuthenticationError{Error: fmt.Errorf("reverse proxy settings not loaded")}
+		} else if ip := net.ParseIP(host); ip == nil {
+			return &auth.AuthenticationError{Error: fmt.Errorf("reverse proxy error: remote address %q could not be parsed as IP address", host)}
+		} else if !setting.ReverseProxyTrustedProxiesTester.IsTrustedProxy(ip) {
+			return &auth.AuthenticationNotAttempted{}
+		}
 	}
 
 	user, err := r.getUserFromAuthUser(req)
