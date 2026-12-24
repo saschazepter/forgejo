@@ -536,6 +536,8 @@
 		"one": "This invitation will expire in %d day.",
 		"other": "This invitation will expire in %d days."
 	},
+	"mail.remove_team_member.subject": "%[1]s has removed you from the %[2]s team in organization %[3]s",
+	"mail.remove_team_member.text_1": "%[1]s has removed you from the %[2]s team in organization %[3]s.",
 	"repo.diff.commit.next-short": "Next",
 	"repo.diff.commit.previous-short": "Prev",
 	"repo.diff.lfs.tooltip": "This is a pointer to a Git LFS file.",

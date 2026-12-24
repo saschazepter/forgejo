@@ -9,6 +9,7 @@ import (
 
 	"forgejo.org/models/actions"
 	"forgejo.org/models/issues"
+	"forgejo.org/models/organization"
 	"forgejo.org/models/packages"
 	"forgejo.org/models/repo"
 	"forgejo.org/models/user"
@@ -25,10 +26,19 @@ func NewMockNotifier(t interface {
 	Cleanup(func())
 },
 ) *MockNotifier {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockNotifier{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -2464,6 +2474,64 @@ func (_c *MockNotifier_PushCommits_Call) Return() *MockNotifier_PushCommits_Call
 }
 
 func (_c *MockNotifier_PushCommits_Call) RunAndReturn(run func(ctx context.Context, pusher *user.User, repo1 *repo.Repository, opts *repository.PushUpdateOptions, commits *repository.PushCommits)) *MockNotifier_PushCommits_Call {
+	_c.Run(run)
+	return _c
+}
+
+// RemoveTeamMember provides a mock function for the type MockNotifier
+func (_mock *MockNotifier) RemoveTeamMember(ctx context.Context, doer, oldMember *user.User, team *organization.Team) {
+	_mock.Called(ctx, doer, oldMember, team)
+	return
+}
+
+// MockNotifier_RemoveTeamMember_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveTeamMember'
+type MockNotifier_RemoveTeamMember_Call struct {
+	*mock.Call
+}
+
+// RemoveTeamMember is a helper method to define mock.On call
+//   - ctx context.Context
+//   - doer *user.User
+//   - oldMember *user.User
+//   - team *organization.Team
+func (_e *MockNotifier_Expecter) RemoveTeamMember(ctx, doer, oldMember, team any) *MockNotifier_RemoveTeamMember_Call {
+	return &MockNotifier_RemoveTeamMember_Call{Call: _e.mock.On("RemoveTeamMember", ctx, doer, oldMember, team)}
+}
+
+func (_c *MockNotifier_RemoveTeamMember_Call) Run(run func(ctx context.Context, doer, oldMember *user.User, team *organization.Team)) *MockNotifier_RemoveTeamMember_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *user.User
+		if args[1] != nil {
+			arg1 = args[1].(*user.User)
+		}
+		var arg2 *user.User
+		if args[2] != nil {
+			arg2 = args[2].(*user.User)
+		}
+		var arg3 *organization.Team
+		if args[3] != nil {
+			arg3 = args[3].(*organization.Team)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockNotifier_RemoveTeamMember_Call) Return() *MockNotifier_RemoveTeamMember_Call {
+	_c.Call.Return()
+	return _c
+}
+
+func (_c *MockNotifier_RemoveTeamMember_Call) RunAndReturn(run func(ctx context.Context, doer, oldMember *user.User, team *organization.Team)) *MockNotifier_RemoveTeamMember_Call {
 	_c.Run(run)
 	return _c
 }

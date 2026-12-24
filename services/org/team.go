@@ -16,6 +16,7 @@ import (
 	repo_model "forgejo.org/models/repo"
 	user_model "forgejo.org/models/user"
 	"forgejo.org/modules/optional"
+	"forgejo.org/services/notify"
 
 	"xorm.io/builder"
 )
@@ -42,7 +43,9 @@ func RemoveTeamMember(ctx context.Context, team *organization.Team, oldMember, d
 	if err := removeTeamMember(ctx, team, oldMember.ID); err != nil {
 		return err
 	}
-	return committer.Commit()
+	err = committer.Commit()
+	notify.RemoveTeamMember(ctx, doer, oldMember, team)
+	return err
 }
 
 func removeTeamMember(ctx context.Context, team *organization.Team, userID int64) error {

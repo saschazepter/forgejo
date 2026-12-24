@@ -15,8 +15,10 @@ import (
 	"forgejo.org/models/unittest"
 	user_model "forgejo.org/models/user"
 	"forgejo.org/modules/optional"
+	notify_service "forgejo.org/services/notify"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
 
@@ -80,16 +82,40 @@ func TestAddTeamMemberByLoginSource(t *testing.T) {
 func TestTeam_RemoveMember(t *testing.T) {
 	require.NoError(t, unittest.PrepareTestDatabase())
 
-	testSuccess := func(teamID, userID int64) {
+	testSuccess := func(teamID, userID, doerID int64) {
+		notifier := notify_service.NewMockNotifier(t)
+		notifier.On("Run").Return().Maybe()
+		notifier.On("RemoveTeamMember", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return()
+		notify_service.RegisterNotifier(notifier)
+		defer notify_service.UnregisterNotifier(notifier)
+
 		team := unittest.AssertExistsAndLoadBean(t, &organization.Team{ID: teamID})
 		user := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: userID})
-		require.NoError(t, RemoveTeamMember(db.DefaultContext, team, user, user))
+		doer := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: doerID})
+
+		require.NoError(t, RemoveTeamMember(db.DefaultContext, team, user, doer))
+
 		unittest.AssertNotExistsBean(t, &organization.TeamUser{UID: userID, TeamID: teamID})
 		unittest.CheckConsistencyFor(t, &organization.Team{ID: teamID})
+
+		notifier.AssertNumberOfCalls(t, "RemoveTeamMember", 1)
+		notifier.AssertCalled(
+			t, "RemoveTeamMember", mock.Anything,
+			mock.MatchedBy(func(doer *user_model.User) bool {
+				return doer.ID == doerID
+			}),
+			mock.MatchedBy(func(oldMember *user_model.User) bool {
+				return oldMember.ID == user.ID
+			}),
+			mock.MatchedBy(func(team *organization.Team) bool {
+				return team.ID == teamID
+			}),
+		)
 	}
-	testSuccess(1, 4)
-	testSuccess(2, 2)
-	testSuccess(3, 2)
+	testSuccess(1, 4, 4)
+	testSuccess(2, 2, 2)
+	testSuccess(3, 2, 2)
+	testSuccess(3, 2, 4)
 
 	team := unittest.AssertExistsAndLoadBean(t, &organization.Team{ID: 1})
 	user2 := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})

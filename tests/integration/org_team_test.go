@@ -16,7 +16,9 @@ import (
 	user_model "forgejo.org/models/user"
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/test"
+	"forgejo.org/modules/translation"
 	auth_service "forgejo.org/services/auth"
+	"forgejo.org/services/mailer"
 	org_service "forgejo.org/services/org"
 	user_service "forgejo.org/services/user"
 	"forgejo.org/tests"
@@ -207,4 +209,46 @@ func TestShowMembershipProvenance(t *testing.T) {
 	doc = NewHTMLParser(t, session.MakeRequest(t, NewRequest(t, "GET", teamURL), http.StatusOK).Body)
 	doc.AssertElement(t, ".flex-item-main div:contains('added by') a:contains('ghost')", true)
 	doc.AssertElement(t, ".flex-item-main div:contains('joined via an unknown authentication source')", true)
+}
+
+func TestRemoveMember(t *testing.T) {
+	defer tests.PrepareTestEnv(t)()
+	defer test.MockVariableValue(&setting.Service.AddMembersByInvitations, true)()
+
+	org := unittest.AssertExistsAndLoadBean(t, &organization.Organization{ID: 3})
+	team := unittest.AssertExistsAndLoadBean(t, &organization.Team{ID: 2})
+	user2 := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
+	user4 := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 4})
+
+	session := loginUser(t, user2.Name)
+
+	// initially, user4 is listed as a member
+	teamURL := fmt.Sprintf("/org/%s/teams/%s", org.Name, team.LowerName)
+	body := session.MakeRequest(t, NewRequest(t, "GET", teamURL), http.StatusOK).Body
+	doc := NewHTMLParser(t, body)
+	doc.AssertElement(t, "a:contains('user4')", true)
+
+	mailerCalled := false
+	defer test.MockVariableValue(&mailer.SendAsync, func(msgs ...*mailer.Message) {
+		assert.Len(t, msgs, 1)
+		assert.Equal(t, user4.EmailTo(), msgs[0].To)
+		locale := translation.NewLocale("en-US")
+		subject := locale.TrString("mail.remove_team_member.subject", user2.Name, team.Name, org.DisplayName())
+		assert.Equal(t, msgs[0].Subject, subject)
+		mailerCalled = true
+	})()
+
+	// remove user4 from the team
+	req := NewRequestWithValues(t, "POST", fmt.Sprintf("%s/action/remove", teamURL), map[string]string{
+		"uid": "4",
+	})
+	session.MakeRequest(t, req, http.StatusOK)
+
+	// user4 is no longer listed as a member
+	body = session.MakeRequest(t, NewRequest(t, "GET", teamURL), http.StatusOK).Body
+	doc = NewHTMLParser(t, body)
+	doc.AssertElement(t, "a:contains('user4')", false)
+
+	// they got mail to notify them about the change
+	assert.True(t, mailerCalled)
 }
