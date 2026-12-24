@@ -214,7 +214,9 @@ func (m matrixConvertor) Push(p *api.PushPayload) (MatrixPayload, error) {
 
 	// for each commit, generate a new line text
 	for i, commit := range p.Commits {
-		fmt.Fprintf(&text, "%s: %s - %s", htmlLinkFormatter(commit.URL, commit.ID[:7]), commit.Message, commit.Author.Name)
+		// limit the commit message display to just the summary, otherwise it would be hard to read
+		commitMessage := strings.TrimRight(strings.SplitN(commit.Message, "\n", 2)[0], "\r")
+		fmt.Fprintf(&text, "%s: %s - %s", htmlLinkFormatter(commit.URL, commit.ID[:7]), commitMessage, commit.Author.Name)
 		// add linebreak to each commit but the last
 		if i < len(p.Commits)-1 {
 			text.WriteString("<br>")
