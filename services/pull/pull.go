@@ -49,6 +49,19 @@ func NewPullRequest(ctx context.Context, repo *repo_model.Repository, issue *iss
 		return user_model.ErrBlockedByUser
 	}
 
+	if err := pr.LoadBaseRepo(ctx); err != nil {
+		return err
+	}
+	baseGitRepo, err := gitrepo.OpenRepository(ctx, pr.BaseRepo)
+	if err != nil {
+		return err
+	}
+	defer baseGitRepo.Close()
+
+	if !baseGitRepo.IsBranchExist(pr.BaseBranch) {
+		return fmt.Errorf("base %q: %w", pr.BaseBranch, ErrBaseIsNotBranch)
+	}
+
 	testPatchCtx, err := testPatch(ctx, pr)
 	defer testPatchCtx.close()
 	if err != nil {
@@ -63,17 +76,6 @@ func NewPullRequest(ctx context.Context, repo *repo_model.Repository, issue *iss
 	pr.CommitsBehind = divergence.Behind
 
 	assigneeCommentMap := make(map[int64]*issues_model.Comment)
-
-	// add first push codes comment
-	baseGitRepo, err := gitrepo.OpenRepository(ctx, pr.BaseRepo)
-	if err != nil {
-		return err
-	}
-	defer baseGitRepo.Close()
-
-	if !baseGitRepo.IsBranchExist(pr.BaseBranch) {
-		return fmt.Errorf("base %q: %w", pr.BaseBranch, ErrBaseIsNotBranch)
-	}
 
 	var reviewNotifiers []*issue_service.ReviewRequestNotifier
 	if err := db.WithTx(ctx, func(ctx context.Context) error {
