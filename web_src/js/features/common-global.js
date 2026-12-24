@@ -294,7 +294,7 @@ export async function initDropzone(dropzoneEl, zone = undefined) {
     thumbnailWidth: 480,
     thumbnailHeight: 480,
     init() {
-      this.on('success', initFilePreview);
+      this.on('success', (file, response, _event) => { initFilePreview(file, response, false) });
       this.on('removedfile', async (file) => {
         document.getElementById(file.uuid)?.remove();
         document.querySelector(`input[name="files_fullpath[${file.uuid}]"]`)?.remove();
