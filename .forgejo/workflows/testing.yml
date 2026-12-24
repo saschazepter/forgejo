@@ -75,6 +75,7 @@ jobs:
     needs: [backend-checks, frontend-checks]
     container:
       image: 'data.forgejo.org/oci/ci:4'
+      init: true # prevent defunct processes from git `maintenance.autoDetach`
       # options: --tmpfs /tmp:exec,noatime # Too much memory usage
     services:
       elasticsearch:
@@ -119,6 +120,7 @@ jobs:
     needs: [backend-checks, frontend-checks]
     container:
       image: 'data.forgejo.org/oci/ci:4'
+      init: true # prevent defunct processes from git `maintenance.autoDetach`
       # options: --tmpfs /tmp:exec,noatime # Too much memory usage
     steps:
       - uses: https://data.forgejo.org/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -211,12 +213,14 @@ jobs:
           RACE_ENABLED: 'true'
           TAGS: bindata
           TEST_REDIS_SERVER: cacher:6379
+
   test-mysql:
     if: vars.ROLE == 'forgejo-coding' || vars.ROLE == 'forgejo-testing'
     runs-on: docker
     needs: [backend-checks, frontend-checks]
     container:
       image: 'data.forgejo.org/oci/node:24-trixie'
+      init: true # prevent defunct processes from git `maintenance.autoDetach`
       # options: --tmpfs /tmp:exec,noatime # Too much memory usage
     services:
       mysql:
@@ -241,12 +245,14 @@ jobs:
         timeout-minutes: 120
         env:
           USE_REPO_TEST_DIR: 1
+
   test-pgsql:
     if: vars.ROLE == 'forgejo-coding' || vars.ROLE == 'forgejo-testing'
     runs-on: docker
     needs: [backend-checks, frontend-checks]
     container:
       image: 'data.forgejo.org/oci/node:24-trixie'
+      init: true # prevent defunct processes from git `maintenance.autoDetach`
       # options: --tmpfs /tmp:exec,noatime # Too much memory usage
     services:
       minio:
@@ -280,12 +286,14 @@ jobs:
           RACE_ENABLED: true
           USE_REPO_TEST_DIR: 1
           TEST_LDAP: 1
+
   test-sqlite:
     if: vars.ROLE == 'forgejo-coding' || vars.ROLE == 'forgejo-testing'
     runs-on: docker
     needs: [backend-checks, frontend-checks]
     container:
       image: 'data.forgejo.org/oci/ci:4'
+      init: true # prevent defunct processes from git `maintenance.autoDetach`
       # options: --tmpfs /tmp:exec,noatime # Too much memory usage
     steps:
       - uses: https://data.forgejo.org/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -307,6 +315,7 @@ jobs:
         with:
           path: ${{forgejo.workspace}}/coverage/data/sqlite
           key: coverage-sqlite-${{ forgejo.sha }}
+
   coverage:
     if: vars.ROLE == 'forgejo-coding' || vars.ROLE == 'forgejo-testing'
     runs-on: docker

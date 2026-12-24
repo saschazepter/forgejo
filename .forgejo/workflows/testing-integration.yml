@@ -32,6 +32,7 @@ jobs:
     runs-on: docker
     container:
       image: 'data.forgejo.org/oci/ci:4'
+      init: true # prevent defunct processes from git `maintenance.autoDetach`
       # options: --tmpfs /tmp:exec,noatime # Too much memory usage
     steps:
       - uses: https://data.forgejo.org/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,6 +52,7 @@ jobs:
     runs-on: docker
     container:
       image: 'data.forgejo.org/oci/node:24-trixie'
+      init: true # prevent defunct processes from git `maintenance.autoDetach`
       # options: --tmpfs /tmp:exec,noatime # Too much memory usage
     steps:
       - uses: https://data.forgejo.org/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -76,6 +78,7 @@ jobs:
         version: ['10.6', '11.8']
     container:
       image: 'data.forgejo.org/oci/node:24-trixie'
+      init: true # prevent defunct processes from git `maintenance.autoDetach`
       # options: --tmpfs /tmp:exec,noatime # Too much memory usage
     services:
       mysql:
