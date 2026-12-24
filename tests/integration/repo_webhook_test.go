@@ -12,7 +12,9 @@ import (
 	"testing"
 
 	user_model "forgejo.org/models/user"
+	"forgejo.org/modules/setting"
 	"forgejo.org/modules/structs"
+	"forgejo.org/modules/test"
 	"forgejo.org/modules/translation"
 	webhook_module "forgejo.org/modules/webhook"
 	app_context "forgejo.org/services/context"
@@ -361,6 +363,13 @@ func TestWebhookForms(t *testing.T) {
 		htmlForm.AssertElement(t, ".repo-setting-content div.ui.warning.message", true)
 		htmlForm.AssertSelection(t, htmlForm.FindByText(".repo-setting-content div.ui.warning.message span", fmt.Sprintf("%s %s", locale.TrString("webhooks.git_pages.private_repository"), locale.TrString("webhooks.git_pages.private_owner", locale.TrString("org.settings.visibility.private_shortname")))), true)
 		htmlForm.AssertSelection(t, htmlForm.FindByText(fmt.Sprintf(".repo-setting-content div.ui.warning.message a[href='/org/%s/settings#:~:text=%s']", privOrg.Name, locale.TrString("org.settings.visibility")), locale.TrString("webhooks.git_pages.private_settings_link", locale.TrString("concept_user_organization"))), true)
+	})
+	t.Run("git_pages/prefill", func(t *testing.T) {
+		defer test.MockVariableValue(&setting.GitPagesWebhook.DefaultServer, "https://grebedoc.dev")()
+		testWebhookFormsShared(t, "/user2/repo1/settings/hooks", "git_pages", session, map[string]string{
+			"site_url": "https://username.example.org/",
+			"server":   "", // the user cleared the field; ensure that it stays empty
+		})
 	})
 
 	t.Run("apprise/required", testWebhookForms("apprise", session, map[string]string{
