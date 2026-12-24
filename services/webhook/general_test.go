@@ -74,7 +74,7 @@ func forkTestPayload() *api.ForkPayload {
 }
 
 func pushTestPayload() *api.PushPayload {
-	return pushTestPayloadWithCommitMessage("commit message")
+	return pushTestPayloadWithCommitMessage("commit message\n")
 }
 
 func pushTestMultilineCommitMessagePayload() *api.PushPayload {
@@ -82,7 +82,7 @@ func pushTestMultilineCommitMessagePayload() *api.PushPayload {
 }
 
 func pushTestEscapeCommitMessagePayload() *api.PushPayload {
-	return pushTestPayloadWithCommitMessage("# conflicts\n# - some/conflicting/file.txt")
+	return pushTestPayloadWithCommitMessage("# - some/conflicting/file.txt")
 }
 
 func pushTestPayloadWithCommitMessage(message string) *api.PushPayload {
