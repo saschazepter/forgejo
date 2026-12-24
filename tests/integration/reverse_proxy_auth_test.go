@@ -40,6 +40,7 @@ func TestReverseProxyWebAuth(t *testing.T) {
 	}{
 		{name: "trusted peer with identity header", peerAddr: proxyAddr, username: username, signedIn: true},
 		{name: "trusted peer without identity header", peerAddr: proxyAddr},
+		{name: "unix domain socket peer with identity header", peerAddr: "@", username: username, signedIn: true},
 		{name: "untrusted peer with identity header", peerAddr: "203.0.113.10:12345", username: username},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
