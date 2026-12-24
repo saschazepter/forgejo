@@ -1,8 +1,8 @@
 <div class="ui dimmer transition active" id="service-message-modal">
-	<dialog open="true">
+	<dialog class="modal" open="true">
 		<article>
-			<header class="service-message-header">{{.ModalServiceMessageTitle}}</header>
-			<div class="service-message-content">
+			<header>{{.ModalServiceMessageTitle}}</header>
+			<div class="content">
 				{{(.RenderedContent)}}
 			</div>
 			<div class="actions button-sequence">
