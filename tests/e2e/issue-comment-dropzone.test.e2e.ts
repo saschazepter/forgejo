@@ -43,6 +43,12 @@ test('Drop image in dropzone', async ({page}) => {
   await expect(preview.locator('.dz-filename')).toHaveText('foo.png');
   await expect(preview.locator('.octicon-copy')).toBeVisible();
   await screenshot(page, page.locator('.issue-content-left'));
+
+  const waitForAttachmentsRemove = page.waitForResponse((response) => {
+    return response.request().method() === 'POST' && response.url().endsWith('/attachments/remove');
+  });
+  await preview.locator('.dz-remove').click();
+  await waitForAttachmentsRemove;
 });
 
 test('Paste image in new comment', async ({page}) => {
@@ -63,6 +69,12 @@ test('Paste image in new comment', async ({page}) => {
   await assertCopy(page, '![foo](');
 
   await screenshot(page, page.locator('.issue-content-left'));
+
+  const waitForAttachmentsRemove = page.waitForResponse((response) => {
+    return response.request().method() === 'POST' && response.url().endsWith('/attachments/remove');
+  });
+  await preview.locator('.dz-remove').click();
+  await waitForAttachmentsRemove;
 });
 
 test('Re-add images to dropzone on edit', async ({page}) => {
