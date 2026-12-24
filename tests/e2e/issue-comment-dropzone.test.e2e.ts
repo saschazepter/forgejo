@@ -8,39 +8,12 @@
 // web_src/js/features/repo-legacy.js
 // @watch end
 
-import {expect, type Locator, type Page} from '@playwright/test';
+import {expect, type Page} from '@playwright/test';
 import {test, dynamic_id} from './utils_e2e.ts';
+import {dropImage, pasteImage} from './shared/image.ts';
 import {screenshot} from './shared/screenshots.ts';
 
 test.use({user: 'user2'});
-
-async function pasteImage(el: Locator) {
-  await el.evaluate(async (el) => {
-    const base64 = `data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAHklEQVQoU2MUk1P7z0AGYBzViDvURgMHT4oaQoEDAFuJEu2fuGfhAAAAAElFTkSuQmCC`;
-    // eslint-disable-next-line no-restricted-syntax
-    const response = await fetch(base64);
-    const blob = await response.blob();
-
-    el.focus();
-
-    let pasteEvent = new Event('paste', {bubbles: true, cancelable: true});
-    pasteEvent = Object.assign(pasteEvent, {
-      clipboardData: {
-        items: [
-          {
-            kind: 'file',
-            type: 'image/png',
-            getAsFile() {
-              return new File([blob], 'foo.png', {type: blob.type});
-            },
-          },
-        ],
-      },
-    });
-
-    el.dispatchEvent(pasteEvent);
-  });
-}
 
 async function assertCopy(page: Page, startWith: string) {
   const dropzone = page.locator('.dropzone');
@@ -53,6 +26,24 @@ async function assertCopy(page: Page, startWith: string) {
     expect(clipboardContent).toContain(startWith);
   }).toPass();
 }
+
+test('Drop image in dropzone', async ({page}) => {
+  await page.goto('/user2/repo1/issues/new');
+
+  const waitForAttachmentUpload = page.waitForResponse((response) => {
+    return response.request().method() === 'POST' && response.url().endsWith('/attachments');
+  });
+  const dropzone = page.locator('.dropzone');
+  await expect(dropzone.locator('.files')).toHaveCount(1);
+  await dropImage(page, dropzone);
+  await waitForAttachmentUpload;
+
+  const preview = dropzone.locator('.dz-preview');
+  await expect(preview).toHaveCount(1);
+  await expect(preview.locator('.dz-filename')).toHaveText('foo.png');
+  await expect(preview.locator('.octicon-copy')).toBeVisible();
+  await screenshot(page, page.locator('.issue-content-left'));
+});
 
 test('Paste image in new comment', async ({page}) => {
   await page.goto('/user2/repo1/issues/new');

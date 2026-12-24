@@ -128,6 +128,9 @@ func TestE2e(t *testing.T) {
 			if testname == "codemirror.test.e2e" {
 				defer test.MockVariableValue(&setting.DisableGitHooks, false)()
 			}
+			if testname == "issue-comment-error-dropzone.test.e2e" {
+				defer test.MockVariableValue(&setting.Attachment.MaxSize, 0)()
+			}
 			if testname == "user-settings.test.e2e" {
 				defer test.MockVariableValue(&setting.Quota.Enabled, true)()
 				defer test.MockVariableValue(&testE2eWebRoutes, routers.NormalRoutes())()
