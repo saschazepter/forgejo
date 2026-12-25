@@ -55,7 +55,7 @@ func TestGitPagesPayload(t *testing.T) {
 		},
 	} {
 		t.Run(x.Name, func(t *testing.T) {
-			p := pushTestPayload()
+			p := pushTestPayloadMessages("commit message", "commit message")
 			p.Ref = "refs/heads/pages"
 			data, err := p.JSONPayload()
 			require.NoError(t, err)

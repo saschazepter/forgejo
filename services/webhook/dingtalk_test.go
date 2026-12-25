@@ -66,15 +66,15 @@ func TestDingTalkPayload(t *testing.T) {
 	})
 
 	t.Run("Push", func(t *testing.T) {
-		p := pushTestPayload()
+		p := pushTestPayloadMessages("commit message", "commit message")
 
 		pl, err := dc.Push(p)
 		require.NoError(t, err)
 
-		assert.Equal(t, "[2020558](http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778) commit message - user1\r\n[2020558](http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778) commit message - user1", pl.ActionCard.Text)
+		assert.Equal(t, "[ff1ec61](http://localhost:3000/test/repo/commit/ff1ec61fbc4c170bc1d5e3f617f3000fefd466dd) commit message - user1\r\n[ff1ec61](http://localhost:3000/test/repo/commit/ff1ec61fbc4c170bc1d5e3f617f3000fefd466dd) commit message - user1", pl.ActionCard.Text)
 		assert.Equal(t, "[test/repo:test] 2 new commits", pl.ActionCard.Title)
 		assert.Equal(t, "view commits", pl.ActionCard.SingleTitle)
-		assert.Equal(t, "http://localhost:3000/test/repo/src/test", parseRealSingleURL(pl.ActionCard.SingleURL))
+		assert.Equal(t, "http://localhost:3000/test/repo/compare/f110bf4524cfe4ddf8f8d548d9b13b50c46919c7...ff1ec61fbc4c170bc1d5e3f617f3000fefd466dd", parseRealSingleURL(pl.ActionCard.SingleURL))
 	})
 
 	t.Run("Issue", func(t *testing.T) {
@@ -407,7 +407,7 @@ View details on https://example.com/acme/test/actions/runs/196540/jobs/3/attempt
 }
 
 func TestDingTalkJSONPayload(t *testing.T) {
-	p := pushTestPayload()
+	p := pushTestPayloadMessages("commit message", "commit message")
 	data, err := p.JSONPayload()
 	require.NoError(t, err)
 
@@ -438,5 +438,5 @@ func TestDingTalkJSONPayload(t *testing.T) {
 	var body DingtalkPayload
 	err = json.NewDecoder(req.Body).Decode(&body)
 	require.NoError(t, err)
-	assert.Equal(t, "[2020558](http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778) commit message - user1\r\n[2020558](http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778) commit message - user1", body.ActionCard.Text)
+	assert.Equal(t, "[ff1ec61](http://localhost:3000/test/repo/commit/ff1ec61fbc4c170bc1d5e3f617f3000fefd466dd) commit message - user1\r\n[ff1ec61](http://localhost:3000/test/repo/commit/ff1ec61fbc4c170bc1d5e3f617f3000fefd466dd) commit message - user1", body.ActionCard.Text)
 }

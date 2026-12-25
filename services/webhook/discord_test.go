@@ -68,43 +68,43 @@ func TestDiscordPayload(t *testing.T) {
 	})
 
 	t.Run("Push", func(t *testing.T) {
-		p := pushTestPayload()
+		p := pushTestPayloadMessages("commit message", "commit message")
 
 		pl, err := dc.Push(p)
 		require.NoError(t, err)
 
 		assert.Len(t, pl.Embeds, 1)
 		assert.Equal(t, "[test/repo:test] 2 new commits", pl.Embeds[0].Title)
-		assert.Equal(t, "[`2020558`](http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778) commit message \\- user1\n[`2020558`](http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778) commit message \\- user1", pl.Embeds[0].Description)
-		assert.Equal(t, "http://localhost:3000/test/repo/src/test", pl.Embeds[0].URL)
+		assert.Equal(t, "[`ff1ec61`](http://localhost:3000/test/repo/commit/ff1ec61fbc4c170bc1d5e3f617f3000fefd466dd) commit message \\- user1\n[`ff1ec61`](http://localhost:3000/test/repo/commit/ff1ec61fbc4c170bc1d5e3f617f3000fefd466dd) commit message \\- user1", pl.Embeds[0].Description)
+		assert.Equal(t, "http://localhost:3000/test/repo/compare/f110bf4524cfe4ddf8f8d548d9b13b50c46919c7...ff1ec61fbc4c170bc1d5e3f617f3000fefd466dd", pl.Embeds[0].URL)
 		assert.Equal(t, p.Sender.UserName, pl.Embeds[0].Author.Name)
 		assert.Equal(t, setting.AppURL+p.Sender.UserName, pl.Embeds[0].Author.URL)
 		assert.Equal(t, p.Sender.AvatarURL, pl.Embeds[0].Author.IconURL)
 	})
 
 	t.Run("PushWithLongCommitMessage", func(t *testing.T) {
-		p := pushTestMultilineCommitMessagePayload()
+		p := pushTestPayloadMessages("This is a commit summary ⚠️⚠️⚠️⚠️ containing 你好 ⚠️⚠️️\n\nThis is the message body.")
 
 		pl, err := dc.Push(p)
 		require.NoError(t, err)
 
 		assert.Len(t, pl.Embeds, 1)
-		assert.Equal(t, "[test/repo:test] 2 new commits", pl.Embeds[0].Title)
-		assert.Equal(t, "[`2020558`](http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778) This is a commit summary ⚠️⚠️⚠️⚠️ containing 你好... \\- user1\n[`2020558`](http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778) This is a commit summary ⚠️⚠️⚠️⚠️ containing 你好... \\- user1", pl.Embeds[0].Description)
+		assert.Equal(t, "[test/repo:test] 1 new commit", pl.Embeds[0].Title)
+		assert.Equal(t, "[`5d0ff90`](http://localhost:3000/test/repo/commit/5d0ff90a3dc75c9714e9d138d07c82a7ddff12ab) This is a commit summary ⚠️⚠️⚠️⚠️ containing 你好... \\- user1", pl.Embeds[0].Description)
 		assert.Equal(t, p.Sender.UserName, pl.Embeds[0].Author.Name)
 		assert.Equal(t, setting.AppURL+p.Sender.UserName, pl.Embeds[0].Author.URL)
 		assert.Equal(t, p.Sender.AvatarURL, pl.Embeds[0].Author.IconURL)
 	})
 
 	t.Run("PushWithMarkdownCharactersInCommitMessage", func(t *testing.T) {
-		p := pushTestEscapeCommitMessagePayload()
+		p := pushTestPayloadMessages("# - some/conflicting/file.txt")
 
 		pl, err := dc.Push(p)
 		require.NoError(t, err)
 
 		assert.Len(t, pl.Embeds, 1)
-		assert.Equal(t, "[test/repo:test] 2 new commits", pl.Embeds[0].Title)
-		assert.Equal(t, "[`2020558`](http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778) \\# \\- some/conflicting/file.txt \\- user1\n[`2020558`](http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778) \\# \\- some/conflicting/file.txt \\- user1", pl.Embeds[0].Description)
+		assert.Equal(t, "[test/repo:test] 1 new commit", pl.Embeds[0].Title)
+		assert.Equal(t, "[`7ae735e`](http://localhost:3000/test/repo/commit/7ae735e077a5a7762fa5851bf9421f8c37a9ba34) \\# \\- some/conflicting/file.txt \\- user1", pl.Embeds[0].Description)
 		assert.Equal(t, p.Sender.UserName, pl.Embeds[0].Author.Name)
 		assert.Equal(t, setting.AppURL+p.Sender.UserName, pl.Embeds[0].Author.URL)
 		assert.Equal(t, p.Sender.AvatarURL, pl.Embeds[0].Author.IconURL)
@@ -565,7 +565,7 @@ View details on https://example.com/acme/test/actions/runs/196540/jobs/3/attempt
 }
 
 func TestDiscordJSONPayload(t *testing.T) {
-	p := pushTestPayload()
+	p := pushTestPayloadMessages("commit message", "commit message")
 	data, err := p.JSONPayload()
 	require.NoError(t, err)
 
@@ -603,7 +603,7 @@ func TestDiscordJSONPayload(t *testing.T) {
 	var body DiscordPayload
 	err = json.NewDecoder(bytes.NewReader(buf)).Decode(&body)
 	require.NoError(t, err)
-	assert.Equal(t, "[`2020558`](http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778) commit message \\- user1\n[`2020558`](http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778) commit message \\- user1", body.Embeds[0].Description)
+	assert.Equal(t, "[`ff1ec61`](http://localhost:3000/test/repo/commit/ff1ec61fbc4c170bc1d5e3f617f3000fefd466dd) commit message \\- user1\n[`ff1ec61`](http://localhost:3000/test/repo/commit/ff1ec61fbc4c170bc1d5e3f617f3000fefd466dd) commit message \\- user1", body.Embeds[0].Description)
 }
 
 var escapedMarkdownTests = map[string]struct {

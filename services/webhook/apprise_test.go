@@ -70,46 +70,33 @@ func TestApprisePayload(t *testing.T) {
 	})
 
 	t.Run("Push", func(t *testing.T) {
-		p := pushTestPayload()
+		p := pushTestPayloadMessages("commit message", "commit message")
 
 		pl, err := ac.Push(p)
 		require.NoError(t, err)
 
 		assert.Equal(t, "[test/repo:test] 2 new commits", pl.Title)
-		assert.Equal(t, "[2020558](http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778): commit message - user1\n"+
-			"[2020558](http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778): commit message - user1\n\n"+
-			"http://localhost:3000/test/repo/src/test", pl.Body)
-	})
-
-	t.Run("PushOneCommitWithCompareURL", func(t *testing.T) {
-		p := pushTestPayload()
-		p.TotalCommits = 1
-		p.Commits = p.Commits[:1]
-		p.CompareURL = "http://localhost:3000/test/repo/compare/abc...def"
-
-		pl, err := ac.Push(p)
-		require.NoError(t, err)
-
-		assert.Equal(t, "[test/repo:test] 1 new commit", pl.Title)
-		assert.Equal(t, "[2020558](http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778): commit message - user1\n\n"+
-			"http://localhost:3000/test/repo/compare/abc...def", pl.Body)
+		assert.Equal(t, "[ff1ec61](http://localhost:3000/test/repo/commit/ff1ec61fbc4c170bc1d5e3f617f3000fefd466dd): commit message - user1\n"+
+			"[ff1ec61](http://localhost:3000/test/repo/commit/ff1ec61fbc4c170bc1d5e3f617f3000fefd466dd): commit message - user1\n\n"+
+			"http://localhost:3000/test/repo/compare/f110bf4524cfe4ddf8f8d548d9b13b50c46919c7...ff1ec61fbc4c170bc1d5e3f617f3000fefd466dd", pl.Body)
 	})
 
 	t.Run("PushWithMultilineCommitMessage", func(t *testing.T) {
-		p := pushTestMultilineCommitMessagePayload()
+		p := pushTestPayloadMessages("This is a commit summary ⚠️⚠️⚠️⚠️ containing 你好 ⚠️⚠️️\n\nThis is the message body.")
 
 		pl, err := ac.Push(p)
 		require.NoError(t, err)
 
-		assert.Equal(t, "[2020558](http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778): This is a commit summary ⚠️⚠️⚠️⚠️ containing 你好 ⚠️⚠️️ - user1\n"+
-			"[2020558](http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778): This is a commit summary ⚠️⚠️⚠️⚠️ containing 你好 ⚠️⚠️️ - user1\n\n"+
-			"http://localhost:3000/test/repo/src/test", pl.Body)
+		assert.Equal(t, "[5d0ff90](http://localhost:3000/test/repo/commit/5d0ff90a3dc75c9714e9d138d07c82a7ddff12ab): This is a commit summary ⚠️⚠️⚠️⚠️ containing 你好 ⚠️⚠️️ - user1\n\n"+
+			"http://localhost:3000/test/repo/compare/2c91fa5c8f833ad15e8d0e56c9fada5f5d097b75...5d0ff90a3dc75c9714e9d138d07c82a7ddff12ab", pl.Body)
 	})
 
 	t.Run("PushWithoutAuthorOrFullCommitID", func(t *testing.T) {
-		p := pushTestPayload()
-		p.TotalCommits = 1
-		p.Commits = []*api.PayloadCommit{{ID: "abc", Message: "short id", URL: "http://localhost:3000/test/repo/commit/abc"}}
+		p := pushTestPayloadMessages("short id")
+		p.Commits[0].ID = "abc"
+		p.Commits[0].URL = "http://localhost:3000/test/repo/commit/abc"
+		p.Commits[0].Author = nil
+		p.CompareURL = ""
 
 		pl, err := ac.Push(p)
 		require.NoError(t, err)
@@ -427,7 +414,7 @@ func TestAppriseMetadata(t *testing.T) {
 }
 
 func TestAppriseJSONPayload(t *testing.T) {
-	p := pushTestPayload()
+	p := pushTestPayloadMessages("commit message", "commit message")
 	data, err := p.JSONPayload()
 	require.NoError(t, err)
 
@@ -506,7 +493,7 @@ func TestAppriseJSONPayload(t *testing.T) {
 }
 
 func TestAppriseJSONPayloadErrors(t *testing.T) {
-	data, err := pushTestPayload().JSONPayload()
+	data, err := pushTestPayloadMessages("commit message", "commit message").JSONPayload()
 	require.NoError(t, err)
 
 	for name, x := range map[string]struct {
@@ -559,7 +546,7 @@ func TestAppriseDeliver(t *testing.T) {
 	}))
 	t.Cleanup(s.Close)
 
-	data, err := pushTestPayload().JSONPayload()
+	data, err := pushTestPayloadMessages("commit message", "commit message").JSONPayload()
 	require.NoError(t, err)
 
 	hook := &webhook_model.Webhook{

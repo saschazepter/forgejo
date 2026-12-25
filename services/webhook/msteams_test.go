@@ -131,7 +131,7 @@ func TestMSTeamsPayload(t *testing.T) {
 	})
 
 	t.Run("Push", func(t *testing.T) {
-		p := pushTestPayload()
+		p := pushTestPayloadMessages("commit message", "commit message")
 
 		pl, err := mc.Push(p)
 		require.NoError(t, err)
@@ -145,13 +145,13 @@ func TestMSTeamsPayload(t *testing.T) {
 		assert.True(t, findTextInBody(pl, "[test] 2 new commits"))
 
 		// commit details should be present in body
-		assert.True(t, findTextInBody(pl, "2020558"))
+		assert.True(t, findTextInBody(pl, "ff1ec61"))
 		assert.True(t, findTextInBody(pl, "commit message"))
 
 		// action button should point to compare
 		require.Len(t, pl.Actions, 1)
 		assert.Equal(t, "View in Forgejo", pl.Actions[0].Title)
-		assert.Equal(t, "http://localhost:3000/test/repo/src/test", pl.Actions[0].URL)
+		assert.Equal(t, "http://localhost:3000/test/repo/compare/f110bf4524cfe4ddf8f8d548d9b13b50c46919c7...ff1ec61fbc4c170bc1d5e3f617f3000fefd466dd", pl.Actions[0].URL)
 	})
 
 	t.Run("Issue", func(t *testing.T) {
@@ -528,7 +528,7 @@ func TestMSTeamsPayload(t *testing.T) {
 }
 
 func TestMSTeamsJSONPayload(t *testing.T) {
-	p := pushTestPayload()
+	p := pushTestPayloadMessages("commit message", "commit message")
 	data, err := p.JSONPayload()
 	require.NoError(t, err)
 	require.NotNil(t, data)

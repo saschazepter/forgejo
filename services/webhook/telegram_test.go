@@ -55,14 +55,14 @@ func TestTelegramPayload(t *testing.T) {
 	})
 
 	t.Run("Push", func(t *testing.T) {
-		p := pushTestPayload()
+		p := pushTestPayloadMessages("commit message", "commit message")
 
 		pl, err := tc.Push(p)
 		require.NoError(t, err)
 
 		assert.Equal(t, `[test/repo:test] 2 new commits
-[<a href="http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778" rel="nofollow">2020558</a>] commit message - user1
-[<a href="http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778" rel="nofollow">2020558</a>] commit message - user1`, pl.Message)
+[<a href="http://localhost:3000/test/repo/commit/ff1ec61fbc4c170bc1d5e3f617f3000fefd466dd" rel="nofollow">ff1ec61</a>] commit message - user1
+[<a href="http://localhost:3000/test/repo/commit/ff1ec61fbc4c170bc1d5e3f617f3000fefd466dd" rel="nofollow">ff1ec61</a>] commit message - user1`, pl.Message)
 	})
 
 	t.Run("Issue", func(t *testing.T) {
@@ -377,7 +377,7 @@ View details on https://example.com/acme/test/actions/runs/196540/jobs/3/attempt
 }
 
 func TestTelegramJSONPayload(t *testing.T) {
-	p := pushTestPayload()
+	p := pushTestPayloadMessages("commit message", "commit message")
 	data, err := p.JSONPayload()
 	require.NoError(t, err)
 
@@ -409,6 +409,6 @@ func TestTelegramJSONPayload(t *testing.T) {
 	err = json.NewDecoder(req.Body).Decode(&body)
 	require.NoError(t, err)
 	assert.Equal(t, `[test/repo:test] 2 new commits
-[<a href="http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778" rel="nofollow">2020558</a>] commit message - user1
-[<a href="http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778" rel="nofollow">2020558</a>] commit message - user1`, body.Message)
+[<a href="http://localhost:3000/test/repo/commit/ff1ec61fbc4c170bc1d5e3f617f3000fefd466dd" rel="nofollow">ff1ec61</a>] commit message - user1
+[<a href="http://localhost:3000/test/repo/commit/ff1ec61fbc4c170bc1d5e3f617f3000fefd466dd" rel="nofollow">ff1ec61</a>] commit message - user1`, body.Message)
 }

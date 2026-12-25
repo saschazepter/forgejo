@@ -172,7 +172,7 @@ func (a appriseConvertor) Push(p *api.PushPayload) (ApprisePayload, error) {
 		if commit.Author != nil {
 			authorName = " - " + commit.Author.Name
 		}
-		message := strings.TrimRight(strings.SplitN(commit.Message, "\n", 2)[0], "\r")
+		message := commit.SubjectLine()
 		fmt.Fprintf(&text, "%s: %s%s", markdownLinkFormatter(commit.URL, base.TruncateString(commit.ID, 7)), message, authorName)
 		// add linebreak to each commit but the last
 		if i < len(p.Commits)-1 {

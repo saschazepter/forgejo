@@ -48,12 +48,12 @@ func TestSlackPayload(t *testing.T) {
 	})
 
 	t.Run("Push", func(t *testing.T) {
-		p := pushTestPayload()
+		p := pushTestPayloadMessages("commit message", "commit message")
 
 		pl, err := sc.Push(p)
 		require.NoError(t, err)
 
-		assert.Equal(t, "[test/repo:<http://localhost:3000/test/repo/src/branch/test|test>] 2 new commits pushed by `user1`", pl.Text)
+		assert.Equal(t, "[test/repo:<http://localhost:3000/test/repo/src/branch/test|test>] <http://localhost:3000/test/repo/compare/f110bf4524cfe4ddf8f8d548d9b13b50c46919c7...ff1ec61fbc4c170bc1d5e3f617f3000fefd466dd|2 new commits> pushed by `user1`", pl.Text)
 	})
 
 	t.Run("Issue", func(t *testing.T) {
@@ -428,7 +428,7 @@ View details on https://example.com/acme/test/actions/runs/196540/jobs/3/attempt
 }
 
 func TestSlackJSONPayload(t *testing.T) {
-	p := pushTestPayload()
+	p := pushTestPayloadMessages("commit message", "commit message")
 	data, err := p.JSONPayload()
 	require.NoError(t, err)
 
@@ -459,7 +459,7 @@ func TestSlackJSONPayload(t *testing.T) {
 	var body SlackPayload
 	err = json.NewDecoder(req.Body).Decode(&body)
 	require.NoError(t, err)
-	assert.Equal(t, "[test/repo:<http://localhost:3000/test/repo/src/branch/test|test>] 2 new commits pushed by `user1`", body.Text)
+	assert.Equal(t, "[test/repo:<http://localhost:3000/test/repo/src/branch/test|test>] <http://localhost:3000/test/repo/compare/f110bf4524cfe4ddf8f8d548d9b13b50c46919c7...ff1ec61fbc4c170bc1d5e3f617f3000fefd466dd|2 new commits> pushed by `user1`", body.Text)
 }
 
 func TestIsValidSlackChannel(t *testing.T) {
