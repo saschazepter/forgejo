@@ -731,6 +731,20 @@ func TestIssueNewComment(t *testing.T) {
 		assert.True(t, unittest.AssertExistsAndLoadBean(t, &issues_model.Issue{ID: issue.ID}).IsClosed)
 	})
 
+	t.Run("Comment does not reopen", func(t *testing.T) {
+		defer tests.PrintCurrentTest(t)()
+
+		for target, session := range map[*issues_model.Issue]*TestSession{issue: issueSession, pr: pullrequestSession} {
+			target.IsClosed = true
+			require.NoError(t, issues_model.UpdateIssueCols(t.Context(), target, "is_closed"))
+
+			session.MakeRequest(t, NewRequestWithValues(t, "POST", target.HTMLURL()+"/comments", map[string]string{
+				"content": "Hi there!",
+			}), http.StatusOK)
+			assert.True(t, unittest.AssertExistsAndLoadBean(t, &issues_model.Issue{ID: target.ID}).IsClosed)
+		}
+	})
+
 	issue.IsLocked = true
 	require.NoError(t, issues_model.UpdateIssueCols(t.Context(), issue, "is_locked"))
 	pr.IsLocked = true

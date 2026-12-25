@@ -3218,34 +3218,36 @@ func NewComment(ctx *context.Context) {
 		pull_service.AddToTaskQueue(ctx, issue.PullRequest)
 	}
 
-	isClosed := form.Status == "close"
-	if err := issue_service.ChangeStatus(ctx, issue, ctx.Doer, &issues_model.PRNotificationInfo{MergedCommitID: ""}, isClosed); err != nil {
-		if errors.Is(err, user_model.ErrBlockedByUser) {
-			if issue.IsPull {
-				ctx.JSONError(ctx.Tr("repo.pulls.blocked_by_user"))
-			} else {
-				ctx.JSONError(ctx.Tr("repo.issues.blocked_by_user"))
+	// Only change the status if asked to, a plain comment has no status.
+	if form.Status != "" {
+		if err := issue_service.ChangeStatus(ctx, issue, ctx.Doer, &issues_model.PRNotificationInfo{}, form.Status == "close"); err != nil {
+			if errors.Is(err, user_model.ErrBlockedByUser) {
+				if issue.IsPull {
+					ctx.JSONError(ctx.Tr("repo.pulls.blocked_by_user"))
+				} else {
+					ctx.JSONError(ctx.Tr("repo.issues.blocked_by_user"))
+				}
+				return
 			}
-			return
-		}
 
-		log.Error("ChangeStatus: %v", err)
+			log.Error("ChangeStatus: %v", err)
 
-		if issues_model.IsErrDependenciesLeft(err) {
-			if issue.IsPull {
-				ctx.JSONError(ctx.Tr("repo.issues.dependency.pr_close_blocked"))
-			} else {
-				ctx.JSONError(ctx.Tr("repo.issues.dependency.issue_close_blocked"))
+			if issues_model.IsErrDependenciesLeft(err) {
+				if issue.IsPull {
+					ctx.JSONError(ctx.Tr("repo.issues.dependency.pr_close_blocked"))
+				} else {
+					ctx.JSONError(ctx.Tr("repo.issues.dependency.issue_close_blocked"))
+				}
+				return
 			}
-			return
-		}
-	} else {
-		if err := stopTimerIfAvailable(ctx, ctx.Doer, issue); err != nil {
-			ctx.ServerError("CreateOrStopIssueStopwatch", err)
-			return
-		}
+		} else {
+			if err := stopTimerIfAvailable(ctx, ctx.Doer, issue); err != nil {
+				ctx.ServerError("CreateOrStopIssueStopwatch", err)
+				return
+			}
 
-		log.Trace("Issue [%d] status changed to closed: %v", issue.ID, issue.IsClosed)
+			log.Trace("Issue [%d] status changed to closed: %v", issue.ID, issue.IsClosed)
+		}
 	}
 
 	// Redirect to comment hashtag if there is any actual content.
