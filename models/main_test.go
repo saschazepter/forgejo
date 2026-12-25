@@ -22,7 +22,8 @@ func TestFixturesAreConsistent(t *testing.T) {
 		&user_model.User{},
 		&repo_model.Repository{},
 		&organization.Team{},
-		&activities_model.Action{})
+		&activities_model.Action{},
+		&repo_model.Attachment{})
 }
 
 func TestMain(m *testing.M) {

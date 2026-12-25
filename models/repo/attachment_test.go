@@ -57,7 +57,7 @@ func TestGetByCommentOrIssueID(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, attachments, 1)
 
-	attachments, err = repo_model.GetAttachmentsByCommentID(db.DefaultContext, 1)
+	attachments, err = repo_model.GetAttachmentsByCommentID(db.DefaultContext, 2)
 	require.NoError(t, err)
 	assert.Len(t, attachments, 2)
 }

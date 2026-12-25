@@ -31,7 +31,7 @@
   issue_id: 2
   release_id: 0
   uploader_id: 0
-  comment_id: 1
+  comment_id: 9
   name: attach1
   download_count: 0
   size: 0
@@ -44,7 +44,7 @@
   issue_id: 3
   release_id: 0
   uploader_id: 0
-  comment_id: 1
+  comment_id: 11
   name: attach2
   download_count: 1
   size: 0
@@ -67,7 +67,7 @@
   id: 6
   uuid: a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a16
   repo_id: 1
-  issue_id: 5
+  issue_id: 1
   release_id: 0
   uploader_id: 0
   comment_id: 2
@@ -80,7 +80,7 @@
   id: 7
   uuid: a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a17
   repo_id: 1
-  issue_id: 5
+  issue_id: 1
   release_id: 0
   uploader_id: 0
   comment_id: 2

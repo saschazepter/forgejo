@@ -20,6 +20,8 @@ const (
 	// these const values are copied from `models` package to prevent from cycle-import
 	modelsUserTypeOrganization = 1
 	modelsCommentTypeComment   = 0
+	modelsCommentTypeCode      = 21
+	modelsCommentTypeReview    = 22
 )
 
 var consistencyCheckMap = make(map[string]func(t *testing.T, bean any))
@@ -182,6 +184,24 @@ func init() {
 		}
 	}
 
+	checkForAttachmentConsistency := func(t *testing.T, bean any) {
+		attachment := reflectionWrap(bean)
+		if attachment.int("IssueID") != 0 {
+			issueRow := AssertExistsAndLoadMap(t, "issue", builder.Eq{"id": attachment.int("IssueID")})
+			assert.Equal(t, parseInt(issueRow["repo_id"]), attachment.int("RepoID"), "Unexpected repo_id for attachment id: %d", attachment.int("ID"))
+		}
+		if attachment.int("CommentID") != 0 {
+			commentRow := AssertExistsAndLoadMap(t, "comment", builder.Eq{"id": attachment.int("CommentID")})
+			assert.Equal(t, parseInt(commentRow["issue_id"]), attachment.int("IssueID"), "Unexpected issue_id for attachment id: %d", attachment.int("ID"))
+			assert.Contains(t, []int{modelsCommentTypeComment, modelsCommentTypeCode, modelsCommentTypeReview}, parseInt(commentRow["type"]),
+				"Comment type does not support attachments for attachment id: %d", attachment.int("ID"))
+		}
+		if attachment.int("ReleaseID") != 0 {
+			releaseRow := AssertExistsAndLoadMap(t, "release", builder.Eq{"id": attachment.int("ReleaseID")})
+			assert.Equal(t, parseInt(releaseRow["repo_id"]), attachment.int("RepoID"), "Unexpected repo_id for attachment id: %d", attachment.int("ID"))
+		}
+	}
+
 	consistencyCheckMap["user"] = checkForUserConsistency
 	consistencyCheckMap["repository"] = checkForRepoConsistency
 	consistencyCheckMap["issue"] = checkForIssueConsistency
@@ -190,4 +210,5 @@ func init() {
 	consistencyCheckMap["label"] = checkForLabelConsistency
 	consistencyCheckMap["team"] = checkForTeamConsistency
 	consistencyCheckMap["action"] = checkForActionConsistency
+	consistencyCheckMap["attachment"] = checkForAttachmentConsistency
 }
