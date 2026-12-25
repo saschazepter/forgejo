@@ -21,7 +21,7 @@ func TestPackagistPayload(t *testing.T) {
 		createTestPayload(),
 		deleteTestPayload(),
 		forkTestPayload(),
-		pushTestPayload(),
+		pushTestPayloadMessages("commit message", "commit message"),
 		issueTestPayload(),
 		issueCommentTestPayload(),
 		pullRequestCommentTestPayload(),

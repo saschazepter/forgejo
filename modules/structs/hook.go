@@ -98,6 +98,12 @@ type PayloadCommit struct {
 	Modified  []string  `json:"modified"`
 }
 
+// SubjectLine returns the first line of the commit message
+func (pc PayloadCommit) SubjectLine() string {
+	subject, _, _ := strings.Cut(pc.Message, "\n")
+	return strings.TrimRight(subject, "\r")
+}
+
 // PayloadCommitVerification represents the GPG verification of a commit
 type PayloadCommitVerification struct {
 	Verified  bool         `json:"verified"`

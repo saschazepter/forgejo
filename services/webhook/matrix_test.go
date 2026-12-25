@@ -55,14 +55,17 @@ func TestMatrixPayload(t *testing.T) {
 	})
 
 	t.Run("Push", func(t *testing.T) {
-		p := pushTestPayload()
+		p := pushTestPayloadMessages(
+			"single line",
+			"subject\nand body",
+		)
 
 		pl, err := mc.Push(p)
 		require.NoError(t, err)
 		require.NotNil(t, pl)
 
-		assert.Equal(t, "[test/repo] user1 pushed 2 commits to test:\n[2020558](http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778): commit message - user1\n[2020558](http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778): commit message - user1", pl.Body)
-		assert.Equal(t, `[test/repo] user1 pushed 2 commits to test:<br><a href="http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778">2020558</a>: commit message - user1<br><a href="http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778">2020558</a>: commit message - user1`, pl.FormattedBody)
+		assert.Equal(t, "[test/repo] user1 pushed 2 commits to test:\n[26d8236](http://localhost:3000/test/repo/commit/26d8236e3754a582534f3ce6e76065dc0065d613): single line - user1\n[29df460](http://localhost:3000/test/repo/commit/29df46046fd94b15f1080a555498a22ca99f5b62): subject - user1", pl.Body)
+		assert.Equal(t, `[test/repo] user1 pushed 2 commits to test:<br><a href="http://localhost:3000/test/repo/commit/26d8236e3754a582534f3ce6e76065dc0065d613">26d8236</a>: single line - user1<br><a href="http://localhost:3000/test/repo/commit/29df46046fd94b15f1080a555498a22ca99f5b62">29df460</a>: subject - user1`, pl.FormattedBody)
 	})
 
 	t.Run("Issue", func(t *testing.T) {
@@ -336,7 +339,10 @@ func TestMatrixPayload(t *testing.T) {
 }
 
 func TestMatrixJSONPayload(t *testing.T) {
-	p := pushTestPayload()
+	p := pushTestPayloadMessages(
+		"single line",
+		"subject\nand body",
+	)
 	data, err := p.JSONPayload()
 	require.NoError(t, err)
 
@@ -360,10 +366,10 @@ func TestMatrixJSONPayload(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, "PUT", req.Method)
-	assert.Equal(t, "/_matrix/client/v3/rooms/ROOM_ID/send/m.room.message/GYidNyMbGWfCj5vaIkqLeuDu3buxbjmXkty48D-9j50", req.URL.Path)
+	assert.Equal(t, "/_matrix/client/v3/rooms/ROOM_ID/send/m.room.message/Te355pFUwX9VANf-m47gOioI0WCGfLa8K2lrYkhN4hs", req.URL.Path)
 	assert.Equal(t, "application/json", req.Header.Get("Content-Type"))
 	var body MatrixPayload
 	err = json.NewDecoder(req.Body).Decode(&body)
 	require.NoError(t, err)
-	assert.Equal(t, "[test/repo] user1 pushed 2 commits to test:\n[2020558](http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778): commit message - user1\n[2020558](http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778): commit message - user1", body.Body)
+	assert.Equal(t, "[test/repo] user1 pushed 2 commits to test:\n[26d8236](http://localhost:3000/test/repo/commit/26d8236e3754a582534f3ce6e76065dc0065d613): single line - user1\n[29df460](http://localhost:3000/test/repo/commit/29df46046fd94b15f1080a555498a22ca99f5b62): subject - user1", body.Body)
 }

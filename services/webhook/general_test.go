@@ -4,6 +4,8 @@
 package webhook
 
 import (
+	"crypto/sha1"
+	"encoding/hex"
 	"fmt"
 	"strings"
 	"testing"
@@ -73,43 +75,44 @@ func forkTestPayload() *api.ForkPayload {
 	}
 }
 
-func pushTestPayload() *api.PushPayload {
-	return pushTestPayloadWithCommitMessage("commit message\n")
+func fakeSha(seed string) string {
+	digest := sha1.Sum([]byte(seed))
+	return hex.EncodeToString(digest[:])
 }
 
-func pushTestMultilineCommitMessagePayload() *api.PushPayload {
-	return pushTestPayloadWithCommitMessage("This is a commit summary ⚠️⚠️⚠️⚠️ containing 你好 ⚠️⚠️️\n\nThis is the message body.")
-}
+func pushTestPayloadMessages(messages ...string) *api.PushPayload {
+	commits := make([]*api.PayloadCommit, 0, len(messages))
+	for _, m := range messages {
+		// make the commit-sha message-dependent
+		sha := fakeSha(m)
 
-func pushTestEscapeCommitMessagePayload() *api.PushPayload {
-	return pushTestPayloadWithCommitMessage("# - some/conflicting/file.txt")
-}
-
-func pushTestPayloadWithCommitMessage(message string) *api.PushPayload {
-	commit := &api.PayloadCommit{
-		ID:      "2020558fe2e34debb818a514715839cabd25e778",
-		Message: message,
-		URL:     "http://localhost:3000/test/repo/commit/2020558fe2e34debb818a514715839cabd25e778",
-		Author: &api.PayloadUser{
-			Name:     "user1",
-			Email:    "user1@localhost",
-			UserName: "user1",
-		},
-		Committer: &api.PayloadUser{
-			Name:     "user1",
-			Email:    "user1@localhost",
-			UserName: "user1",
-		},
+		commits = append(commits, &api.PayloadCommit{
+			ID:      sha,
+			Message: m,
+			URL:     "http://localhost:3000/test/repo/commit/" + sha,
+			Author: &api.PayloadUser{
+				Name:     "user1",
+				Email:    "user1@localhost",
+				UserName: "user1",
+			},
+			Committer: &api.PayloadUser{
+				Name:     "user1",
+				Email:    "user1@localhost",
+				UserName: "user1",
+			},
+		})
 	}
 
+	// commit before the first commit
+	previousSha := fakeSha(commits[0].ID)
 	return &api.PushPayload{
 		Ref:          "refs/heads/test",
-		Before:       "2020558fe2e34debb818a514715839cabd25e777",
-		After:        "2020558fe2e34debb818a514715839cabd25e778",
-		CompareURL:   "",
-		HeadCommit:   commit,
-		Commits:      []*api.PayloadCommit{commit, commit},
-		TotalCommits: 2,
+		Before:       previousSha,
+		After:        commits[len(commits)-1].ID,
+		CompareURL:   fmt.Sprintf("http://localhost:3000/test/repo/compare/%s...%s", previousSha, commits[len(commits)-1].ID),
+		HeadCommit:   commits[0],
+		Commits:      commits,
+		TotalCommits: len(commits),
 		Repo: &api.Repository{
 			HTMLURL:  "http://localhost:3000/test/repo",
 			CloneURL: "http://localhost:3000/test/repo.git",

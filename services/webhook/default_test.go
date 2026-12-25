@@ -62,7 +62,7 @@ func TestGiteaPayload(t *testing.T) {
 	})
 
 	t.Run("Push", func(t *testing.T) {
-		p := pushTestPayload()
+		p := pushTestPayloadMessages("commit message", "commit message")
 		data, err := p.JSONPayload()
 		require.NoError(t, err)
 
@@ -165,7 +165,7 @@ func TestForgejoPayload(t *testing.T) {
 	})
 
 	t.Run("Push", func(t *testing.T) {
-		p := pushTestPayload()
+		p := pushTestPayloadMessages("commit message", "commit message")
 		data, err := p.JSONPayload()
 		require.NoError(t, err)
 
