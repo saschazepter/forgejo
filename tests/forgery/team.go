@@ -21,8 +21,8 @@ type CreateTeamOptions struct {
 	Name             string
 	CanCreateOrgRepo bool
 
-	Mode  perm.AccessMode
-	Units []*org_model.TeamUnit
+	Mode      perm.AccessMode
+	UnitTypes []unit_model.Type
 
 	Members []*user_model.User
 }
@@ -46,13 +46,16 @@ func CreateTeam(t *testing.T, org *org_model.Organization, opts *CreateTeamOptio
 		LowerName:               opts.Name,
 		IncludesAllRepositories: true,
 		AccessMode:              opts.Mode,
-		Units:                   opts.Units,
 		CanCreateOrgRepo:        opts.CanCreateOrgRepo,
 	}
 	require.NoError(t, db.Insert(t.Context(), team))
 
-	units := make([]org_model.TeamUnit, 0, len(unit_model.AllRepoUnitTypes))
-	for _, tp := range unit_model.AllRepoUnitTypes {
+	if len(opts.UnitTypes) == 0 {
+		opts.UnitTypes = unit_model.AllRepoUnitTypes
+	}
+
+	units := make([]org_model.TeamUnit, 0, len(opts.UnitTypes))
+	for _, tp := range opts.UnitTypes {
 		up := opts.Mode
 		if tp == unit_model.TypeExternalTracker || tp == unit_model.TypeExternalWiki {
 			up = perm.AccessModeRead

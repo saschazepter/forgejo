@@ -14,7 +14,6 @@ import (
 
 	auth_model "forgejo.org/models/auth"
 	issues_model "forgejo.org/models/issues"
-	"forgejo.org/models/organization"
 	"forgejo.org/models/perm"
 	project_model "forgejo.org/models/project"
 	repo_model "forgejo.org/models/repo"
@@ -1654,16 +1653,10 @@ func TestProjectAPIPermissionHandling(t *testing.T) {
 			})
 
 		privOrgTeamOpts := &forgery.CreateTeamOptions{
-			Name: "CanWriteProjects",
-			Mode: perm.AccessModeWrite,
-			Units: []*organization.TeamUnit{
-				{
-					OrgID:      privUser1Org.ID,
-					Type:       unit.TypeProjects,
-					AccessMode: perm.AccessModeWrite,
-				},
-			},
-			Members: []*user_model.User{user2},
+			Name:      "CanWriteProjects",
+			Mode:      perm.AccessModeWrite,
+			UnitTypes: []unit.Type{unit.TypeProjects},
+			Members:   []*user_model.User{user2},
 		}
 		forgery.CreateTeam(t, privUser1Org, privOrgTeamOpts)
 

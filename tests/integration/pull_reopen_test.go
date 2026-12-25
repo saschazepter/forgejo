@@ -12,16 +12,15 @@ import (
 	"testing"
 	"time"
 
-	"forgejo.org/models/db"
 	git_model "forgejo.org/models/git"
 	issues_model "forgejo.org/models/issues"
 	unit_model "forgejo.org/models/unit"
 	"forgejo.org/models/unittest"
 	user_model "forgejo.org/models/user"
 	"forgejo.org/modules/git"
+	"forgejo.org/modules/gitrepo"
 	"forgejo.org/modules/translation"
 	app_context "forgejo.org/services/context"
-	issue_service "forgejo.org/services/issue"
 	pull_service "forgejo.org/services/pull"
 	repo_service "forgejo.org/services/repository"
 	files_service "forgejo.org/services/repository/files"
@@ -79,7 +78,7 @@ func TestPullrequestReopen(t *testing.T) {
 		assert.NotEmpty(t, headRepo)
 
 		// Add a change to the head repository, so a pull request can be opened.
-		_, err = files_service.ChangeRepoFiles(git.DefaultContext, headRepo, user2, &files_service.ChangeRepoFilesOptions{
+		fileResponse, err := files_service.ChangeRepoFiles(git.DefaultContext, headRepo, user2, &files_service.ChangeRepoFilesOptions{
 			Files: []*files_service.ChangeRepoFile{
 				{
 					Operation:     "update",
@@ -126,12 +125,17 @@ func TestPullrequestReopen(t *testing.T) {
 		require.NoError(t, err)
 
 		issue := unittest.AssertExistsAndLoadBean(t, &issues_model.Issue{Title: "Testing reopen functionality"})
-
-		// Close the PR.
-		err = issue_service.ChangeStatus(db.DefaultContext, issue, user2, &issues_model.PRNotificationInfo{MergedCommitID: ""}, true)
-		require.NoError(t, err)
-
 		session := loginUser(t, "user2")
+
+		closePR := func(t *testing.T, issue *issues_model.Issue, expectedStatus int) *httptest.ResponseRecorder {
+			t.Helper()
+
+			link := fmt.Sprintf("%s/pulls/%d/comments", baseRepo.FullName(), issue.Index)
+			req := NewRequestWithValues(t, "POST", link, map[string]string{
+				"status": "close",
+			})
+			return session.MakeRequest(t, req, expectedStatus)
+		}
 
 		reopenPR := func(t *testing.T, expectedStatus int) *httptest.ResponseRecorder {
 			t.Helper()
@@ -142,6 +146,8 @@ func TestPullrequestReopen(t *testing.T) {
 			})
 			return session.MakeRequest(t, req, expectedStatus)
 		}
+
+		closePR(t, issue, http.StatusOK)
 
 		restoreBranch := func(t *testing.T, repoName, branchName string, branchID int64) {
 			t.Helper()
@@ -203,10 +209,104 @@ func TestPullrequestReopen(t *testing.T) {
 			assert.EqualValues(t, translation.NewLocale("en-US").Tr("repo.pulls.reopen_failed.head_branch"), errorResp.Error)
 		})
 
+		t.Run("Already exists", func(t *testing.T) {
+			// Create a new pull request, same properties as previous PR.
+			pullIssue := &issues_model.Issue{
+				RepoID:   baseRepo.ID,
+				Title:    "Innocent other PR",
+				PosterID: user2.ID,
+				Poster:   user2,
+				IsPull:   true,
+			}
+			pullRequest := &issues_model.PullRequest{
+				HeadRepoID: headRepo.ID,
+				BaseRepoID: baseRepo.ID,
+				HeadBranch: "head-branch",
+				BaseBranch: "base-branch",
+				HeadRepo:   headRepo,
+				BaseRepo:   baseRepo,
+				Type:       issues_model.PullRequestGitea,
+			}
+			err = pull_service.NewPullRequest(t.Context(), baseRepo, pullIssue, nil, nil, pullRequest, nil)
+			require.NoError(t, err)
+
+			resp := reopenPR(t, http.StatusBadRequest)
+			var errorResp errorJSON
+			DecodeJSON(t, resp, &errorResp)
+			assert.Equal(t, "You cannot perform a reopen operation because there is a pending pull request (#2) with identical properties.", errorResp.Error)
+
+			// Close it, so that the next test will go through.
+			closePR(t, pullIssue, http.StatusOK)
+		})
+
+		// While it's closed, add a new commit to the head branch.
+		fileResponse, err = files_service.ChangeRepoFiles(t.Context(), headRepo, user2, &files_service.ChangeRepoFilesOptions{
+			Files: []*files_service.ChangeRepoFile{
+				{
+					Operation:     "update",
+					TreePath:      "README.md",
+					ContentReader: strings.NewReader("Updated README.md while it was closed!"),
+				},
+			},
+			Message:      "Modify README for head",
+			OldBranch:    "head-branch",
+			NewBranch:    "head-branch",
+			LastCommitID: fileResponse.Commit.SHA,
+			Author: &files_service.IdentityOptions{
+				Name:  user2.Name,
+				Email: user2.Email,
+			},
+			Committer: &files_service.IdentityOptions{
+				Name:  user2.Name,
+				Email: user2.Email,
+			},
+			Dates: &files_service.CommitDateOptions{
+				Author:    time.Now(),
+				Committer: time.Now(),
+			},
+		})
+		require.NoError(t, err)
+
 		t.Run("Normal", func(t *testing.T) {
 			defer tests.PrintCurrentTest(t)()
 
 			reopenPR(t, http.StatusOK)
+
+			t.Run("Pull request reference updated", func(t *testing.T) {
+				defer tests.PrintCurrentTest(t)()
+
+				gitRepo, err := gitrepo.OpenRepository(t.Context(), baseRepo)
+				require.NoError(t, err)
+				defer gitRepo.Close()
+
+				prRefCommitID, err := gitRepo.GetRefCommitID(pullRequest.GetGitRefName())
+				require.NoError(t, err)
+
+				assert.Equal(t, fileResponse.Commit.SHA, prRefCommitID)
+			})
+		})
+
+		t.Run("Merged", func(t *testing.T) {
+			defer tests.PrintCurrentTest(t)()
+
+			// Currently has merge conflict, change target to `main` to resolve that.
+			require.NoError(t, pull_service.ChangeTargetBranch(t.Context(), pullRequest, user2, "main"))
+
+			link := fmt.Sprintf("%s/pulls/%d/merge", baseRepo.FullName(), issue.Index)
+			session.MakeRequest(t, NewRequestWithValues(t, "POST", link, map[string]string{
+				"do": "merge",
+			}), http.StatusOK)
+
+			resp := reopenPR(t, http.StatusBadRequest)
+
+			var errorResp errorJSON
+			DecodeJSON(t, resp, &errorResp)
+			assert.Equal(t, "The pull request has been merged and cannot be reopened.", errorResp.Error)
+
+			resp = closePR(t, issue, http.StatusBadRequest)
+
+			DecodeJSON(t, resp, &errorResp)
+			assert.Equal(t, "The pull request has been merged and cannot be closed.", errorResp.Error)
 		})
 	})
 }

@@ -99,22 +99,6 @@ func generateIssueTemplateLocations() []string {
 
 var issueTemplateCandidates = generateIssueTemplateLocations()
 
-// MustAllowUserComment checks to make sure if an issue is locked.
-// If locked and user has permissions to write to the repository,
-// then the comment is allowed, else it is blocked
-func MustAllowUserComment(ctx *context.Context) {
-	issue := GetActionIssue(ctx)
-	if ctx.Written() {
-		return
-	}
-
-	if issue.IsLocked && !ctx.Repo.CanWriteIssuesOrPulls(issue.IsPull) && !ctx.Doer.IsAdmin {
-		ctx.Flash.Error(ctx.Tr("repo.issues.comment_on_locked"))
-		ctx.Redirect(issue.Link())
-		return
-	}
-}
-
 // MustEnableIssues check if repository enable internal issues
 func MustEnableIssues(ctx *context.Context) {
 	if !ctx.Repo.CanRead(unit.TypeIssues) &&
@@ -3107,37 +3091,77 @@ func UpdateIssueStatus(ctx *context.Context) {
 // NewComment create a comment for issue
 func NewComment(ctx *context.Context) {
 	form := web.GetForm(ctx).(*forms.CreateCommentForm)
+	if ctx.HasError() {
+		ctx.JSONError(ctx.GetErrMsg())
+		return
+	}
+
 	issue := GetActionIssue(ctx)
 	if ctx.Written() {
 		return
 	}
 
-	if !ctx.IsSigned || (ctx.Doer.ID != issue.PosterID && !ctx.Repo.CanReadIssuesOrPulls(issue.IsPull)) {
-		if log.IsTrace() {
-			if ctx.IsSigned {
-				issueType := "issues"
-				if issue.IsPull {
-					issueType = "pulls"
-				}
-				log.Trace("Permission Denied: User %-v not the Poster (ID: %d) and cannot read %s in Repo %-v.\n"+
-					"User in Repo has Permissions: %-+v",
-					ctx.Doer,
-					issue.PosterID,
-					issueType,
-					ctx.Repo.Repository,
-					ctx.Repo.Permission)
-			} else {
-				log.Trace("Permission Denied: Not logged in")
-			}
-		}
-
-		ctx.Error(http.StatusForbidden)
+	if issue.IsLocked && !ctx.Repo.CanWriteIssuesOrPulls(issue.IsPull) {
+		ctx.JSONError(ctx.Tr("repo.issues.comment_on_locked"))
 		return
 	}
 
-	if issue.IsLocked && !ctx.Repo.CanWriteIssuesOrPulls(issue.IsPull) && !ctx.Doer.IsAdmin {
-		ctx.JSONError(ctx.Tr("repo.issues.comment_on_locked"))
+	// If closing or re-opening, check if you're allowed to do so.
+	if form.Status != "" && !ctx.Repo.CanWriteIssuesOrPulls(issue.IsPull) && !issue.IsPoster(ctx.Doer.ID) {
+		ctx.JSONError(ctx.Tr("repo.issues.change_status.not_allowed"))
 		return
+	}
+
+	// Can't close a merged pull request.
+	if form.Status == "close" && issue.IsPull && issue.PullRequest.HasMerged {
+		ctx.JSONError(ctx.Tr("repo.issues.change_status.close_merged"))
+		return
+	}
+
+	if form.Status == "reopen" && issue.IsPull {
+		// Can't re-open a merged pull request.
+		if issue.PullRequest.HasMerged {
+			ctx.JSONError(ctx.Tr("repo.issues.change_status.reopen_merged"))
+			return
+		}
+
+		// Can't re-open a pull request for which an open pull request that
+		// matches (base_repo, head_repo, head_branch, base_branch, flow) exists.
+		var err error
+		pr, err := issues_model.GetUnmergedPullRequest(ctx, issue.PullRequest.HeadRepoID, issue.PullRequest.BaseRepoID, issue.PullRequest.HeadBranch, issue.PullRequest.BaseBranch, issue.PullRequest.Flow)
+		if err != nil && !issues_model.IsErrPullRequestNotExist(err) {
+			ctx.ServerError("GetUnmergedPullRequest", err)
+			return
+		}
+		if pr != nil {
+			ctx.JSONError(ctx.Tr("repo.pulls.open_unmerged_pull_exists", pr.Index))
+			return
+		}
+
+		// Check, in case of a non-agit pull request, if the base and head branch
+		// still exists in the respective repositories.
+		if issue.PullRequest.Flow == issues_model.PullRequestFlowGithub {
+			if err := issue.PullRequest.LoadBaseRepo(ctx); err != nil {
+				ctx.ServerError("Unable to load base repo", err)
+				return
+			}
+			if err := issue.PullRequest.LoadHeadRepo(ctx); err != nil {
+				ctx.ServerError("Unable to load head repo", err)
+				return
+			}
+
+			// Check if the base branch of the pull request still exists.
+			if ok := git.IsBranchExist(ctx, issue.PullRequest.BaseRepo.RepoPath(), issue.PullRequest.BaseBranch); !ok {
+				ctx.JSONError(ctx.Tr("repo.pulls.reopen_failed.base_branch"))
+				return
+			}
+
+			// Check if the head branch of the pull request still exists.
+			if ok := git.IsBranchExist(ctx, issue.PullRequest.HeadRepo.RepoPath(), issue.PullRequest.HeadBranch); !ok {
+				ctx.JSONError(ctx.Tr("repo.pulls.reopen_failed.head_branch"))
+				return
+			}
+		}
 	}
 
 	var attachments []string
@@ -3145,154 +3169,95 @@ func NewComment(ctx *context.Context) {
 		attachments = form.Files
 	}
 
-	if ctx.HasError() {
-		ctx.JSONError(ctx.GetErrMsg())
-		return
-	}
-
+	// Create a comment if there's content or a attachment.
 	var comment *issues_model.Comment
-	defer func() {
-		// Check if issue admin/poster changes the status of issue.
-		if (ctx.Repo.CanWriteIssuesOrPulls(issue.IsPull) || (ctx.IsSigned && issue.IsPoster(ctx.Doer.ID))) &&
-			(form.Status == "reopen" || form.Status == "close") &&
-			(!issue.IsPull || !issue.PullRequest.HasMerged) {
-			// Duplication and conflict check should apply to reopen pull request.
-			var pr *issues_model.PullRequest
-
-			if form.Status == "reopen" && issue.IsPull {
-				pull := issue.PullRequest
-				var err error
-				pr, err = issues_model.GetUnmergedPullRequest(ctx, pull.HeadRepoID, pull.BaseRepoID, pull.HeadBranch, pull.BaseBranch, pull.Flow)
-				if err != nil {
-					if !issues_model.IsErrPullRequestNotExist(err) {
-						ctx.JSONError(ctx.Tr("repo.issues.dependency.pr_close_blocked"))
-						return
-					}
-				}
-
-				// Regenerate patch and test conflict.
-				if pr == nil {
-					issue.PullRequest.HeadCommitID = ""
-					pull_service.AddToTaskQueue(ctx, issue.PullRequest)
-				}
-
-				// check whether the ref of PR <refs/pulls/pr_index/head> in base repo is consistent with the head commit of head branch in the head repo
-				// get head commit of PR
-				if pull.Flow == issues_model.PullRequestFlowGithub {
-					if err := pull.LoadBaseRepo(ctx); err != nil {
-						ctx.ServerError("Unable to load base repo", err)
-						return
-					}
-					if err := pull.LoadHeadRepo(ctx); err != nil {
-						ctx.ServerError("Unable to load head repo", err)
-						return
-					}
-
-					// Check if the base branch of the pull request still exists.
-					if ok := git.IsBranchExist(ctx, pull.BaseRepo.RepoPath(), pull.BaseBranch); !ok {
-						ctx.JSONError(ctx.Tr("repo.pulls.reopen_failed.base_branch"))
-						return
-					}
-
-					// Check if the head branch of the pull request still exists.
-					if ok := git.IsBranchExist(ctx, pull.HeadRepo.RepoPath(), pull.HeadBranch); !ok {
-						ctx.JSONError(ctx.Tr("repo.pulls.reopen_failed.head_branch"))
-						return
-					}
-
-					prHeadRef := pull.GetGitRefName()
-					prHeadCommitID, err := git.GetFullCommitID(ctx, pull.BaseRepo.RepoPath(), prHeadRef)
-					if err != nil {
-						ctx.ServerError("Get head commit Id of pr fail", err)
-						return
-					}
-
-					headBranchRef := pull.GetGitHeadBranchRefName()
-					headBranchCommitID, err := git.GetFullCommitID(ctx, pull.HeadRepo.RepoPath(), headBranchRef)
-					if err != nil {
-						ctx.ServerError("Get head commit Id of head branch fail", err)
-						return
-					}
-
-					err = pull.LoadIssue(ctx)
-					if err != nil {
-						ctx.ServerError("load the issue of pull request error", err)
-						return
-					}
-
-					if prHeadCommitID != headBranchCommitID {
-						// force push to base repo
-						if err := pull_service.PushToBaseRepo(ctx, pull); err != nil {
-							ctx.ServerError("force push error", err)
-							return
-						}
-					}
-				}
-			}
-
-			if pr != nil {
-				ctx.Flash.Info(ctx.Tr("repo.pulls.open_unmerged_pull_exists", pr.Index))
+	if len(form.Content) != 0 || len(attachments) != 0 {
+		var err error
+		comment, err = issue_service.CreateIssueComment(ctx, ctx.Doer, ctx.Repo.Repository, issue, form.Content, attachments)
+		if err != nil {
+			if errors.Is(err, user_model.ErrBlockedByUser) {
+				ctx.JSONError(ctx.Tr("repo.comment.blocked_by_user"))
 			} else {
-				isClosed := form.Status == "close"
-				if err := issue_service.ChangeStatus(ctx, issue, ctx.Doer, &issues_model.PRNotificationInfo{MergedCommitID: ""}, isClosed); err != nil {
-					if errors.Is(err, user_model.ErrBlockedByUser) {
-						if issue.IsPull {
-							ctx.JSONError(ctx.Tr("repo.pulls.blocked_by_user"))
-						} else {
-							ctx.JSONError(ctx.Tr("repo.issues.blocked_by_user"))
-						}
-						return
-					}
+				ctx.ServerError("CreateIssueComment", err)
+			}
+			return
+		}
 
-					log.Error("ChangeStatus: %v", err)
+		log.Trace("Comment created: %d/%d/%d", ctx.Repo.Repository.ID, issue.ID, comment.ID)
+	}
 
-					if issues_model.IsErrDependenciesLeft(err) {
-						if issue.IsPull {
-							ctx.JSONError(ctx.Tr("repo.issues.dependency.pr_close_blocked"))
-						} else {
-							ctx.JSONError(ctx.Tr("repo.issues.dependency.issue_close_blocked"))
-						}
-						return
-					}
-				} else {
-					if err := stopTimerIfAvailable(ctx, ctx.Doer, issue); err != nil {
-						ctx.ServerError("CreateOrStopIssueStopwatch", err)
-						return
-					}
+	// Duplication and conflict check should apply to reopen pull request.
+	if form.Status == "reopen" && issue.IsPull {
+		// check whether the ref of PR <refs/pulls/pr_index/head> in base repo is consistent with the head commit of head branch in the head repo
+		// get head commit of PR
+		if issue.PullRequest.Flow == issues_model.PullRequestFlowGithub {
+			prHeadRef := issue.PullRequest.GetGitRefName()
+			prHeadCommitID, err := git.GetFullCommitID(ctx, issue.PullRequest.BaseRepo.RepoPath(), prHeadRef)
+			if err != nil {
+				ctx.ServerError("Get head commit Id of pr fail", err)
+				return
+			}
 
-					log.Trace("Issue [%d] status changed to closed: %v", issue.ID, issue.IsClosed)
+			headBranchRef := issue.PullRequest.GetGitHeadBranchRefName()
+			headBranchCommitID, err := git.GetFullCommitID(ctx, issue.PullRequest.HeadRepo.RepoPath(), headBranchRef)
+			if err != nil {
+				ctx.ServerError("Get head commit Id of head branch fail", err)
+				return
+			}
+
+			if prHeadCommitID != headBranchCommitID {
+				// force push to base repo
+				if err := pull_service.PushToBaseRepo(ctx, issue.PullRequest); err != nil {
+					ctx.ServerError("force push error", err)
+					return
 				}
 			}
 		}
 
-		// Redirect to comment hashtag if there is any actual content.
-		typeName := "issues"
-		if issue.IsPull {
-			typeName = "pulls"
-		}
-		if comment != nil {
-			ctx.JSONRedirect(fmt.Sprintf("%s/%s/%d#%s", ctx.Repo.RepoLink, typeName, issue.Index, comment.HashTag()))
-		} else {
-			ctx.JSONRedirect(fmt.Sprintf("%s/%s/%d", ctx.Repo.RepoLink, typeName, issue.Index))
-		}
-	}()
-
-	// Fix #321: Allow empty comments, as long as we have attachments.
-	if len(form.Content) == 0 && len(attachments) == 0 {
-		return
+		// Regenerate patch and test conflict.
+		pull_service.AddToTaskQueue(ctx, issue.PullRequest)
 	}
 
-	comment, err := issue_service.CreateIssueComment(ctx, ctx.Doer, ctx.Repo.Repository, issue, form.Content, attachments)
-	if err != nil {
+	isClosed := form.Status == "close"
+	if err := issue_service.ChangeStatus(ctx, issue, ctx.Doer, &issues_model.PRNotificationInfo{MergedCommitID: ""}, isClosed); err != nil {
 		if errors.Is(err, user_model.ErrBlockedByUser) {
-			ctx.JSONError(ctx.Tr("repo.comment.blocked_by_user"))
-		} else {
-			ctx.ServerError("CreateIssueComment", err)
+			if issue.IsPull {
+				ctx.JSONError(ctx.Tr("repo.pulls.blocked_by_user"))
+			} else {
+				ctx.JSONError(ctx.Tr("repo.issues.blocked_by_user"))
+			}
+			return
 		}
-		return
+
+		log.Error("ChangeStatus: %v", err)
+
+		if issues_model.IsErrDependenciesLeft(err) {
+			if issue.IsPull {
+				ctx.JSONError(ctx.Tr("repo.issues.dependency.pr_close_blocked"))
+			} else {
+				ctx.JSONError(ctx.Tr("repo.issues.dependency.issue_close_blocked"))
+			}
+			return
+		}
+	} else {
+		if err := stopTimerIfAvailable(ctx, ctx.Doer, issue); err != nil {
+			ctx.ServerError("CreateOrStopIssueStopwatch", err)
+			return
+		}
+
+		log.Trace("Issue [%d] status changed to closed: %v", issue.ID, issue.IsClosed)
 	}
 
-	log.Trace("Comment created: %d/%d/%d", ctx.Repo.Repository.ID, issue.ID, comment.ID)
+	// Redirect to comment hashtag if there is any actual content.
+	typeName := "issues"
+	if issue.IsPull {
+		typeName = "pulls"
+	}
+	if comment != nil {
+		ctx.JSONRedirect(fmt.Sprintf("%s/%s/%d#%s", ctx.Repo.RepoLink, typeName, issue.Index, comment.HashTag()))
+	} else {
+		ctx.JSONRedirect(fmt.Sprintf("%s/%s/%d", ctx.Repo.RepoLink, typeName, issue.Index))
+	}
 }
 
 // UpdateCommentContent change comment of issue's content
