@@ -55,7 +55,7 @@
     "jquery": "3.7.1",
     "katex": "0.19.1",
     "mermaid": "12.3.0",
-    "minimatch": "11.0.12",
+    "minimatch": "11.0.22",
     "pdfobject": "2.3.0",
     "postcss": "8.5.35",
     "postcss-loader": "8.2.2",
