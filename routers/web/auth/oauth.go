@@ -1511,7 +1511,7 @@ func handleOAuth2SignIn(ctx *context.Context, source *auth.Source, u *user_model
 func generateCodeChallenge(ctx *context.Context, provider string) (codeChallenge string, err error) {
 	// the `code_verifier` is only forwarded by specific providers
 	// https://codeberg.org/forgejo/forgejo/issues/4033
-	p, ok := goth.GetProviders()[provider]
+	p, ok := oauth2.GetProviderFromGothic(provider)
 	if !ok {
 		return "", nil
 	}
@@ -1638,4 +1638,49 @@ func oAuth2GothUserToUser(ctx go_context.Context, authSource *auth.Source, gothU
 
 	// no user found to login
 	return nil, nil
+}
+
+// buildOIDCEndSessionURL constructs an OIDC RP-Initiated Logout URL for the
+// given user. Returns "" if the user's auth source is not OIDC or doesn't
+// advertise an end_session_endpoint.
+func buildOIDCEndSessionURL(ctx *context.Context, doer *user_model.User) string {
+	authSource, err := auth.GetSourceByID(ctx, doer.LoginSource)
+	if err != nil {
+		log.Error("Failed to get auth source for OIDC logout (source=%d): %v", doer.LoginSource, err)
+		return ""
+	}
+
+	oauth2Cfg, ok := authSource.Cfg.(*oauth2.Source)
+	if !ok {
+		return ""
+	}
+
+	// Get the end session URL
+	provider, ok := oauth2.GetProviderFromGothic(authSource.Name)
+	if !ok {
+		return ""
+	}
+
+	oidcProvider, ok := provider.(*openidConnect.Provider)
+	if !ok || oidcProvider.OpenIDConfig == nil {
+		return ""
+	}
+
+	endSessionEndpoint := oidcProvider.OpenIDConfig.EndSessionEndpoint
+	if endSessionEndpoint == "" {
+		return ""
+	}
+
+	endSessionURL, err := url.Parse(endSessionEndpoint)
+	if err != nil {
+		log.Error("Failed to parse end_session_endpoint %q: %v", endSessionEndpoint, err)
+		return ""
+	}
+
+	// RP-Initiated Logout 1.0: use client_id to identify the client to the IdP.
+	// https://openid.net/specs/openid-connect-rpinitiated-1_0.html#RPLogout
+	params := endSessionURL.Query()
+	params.Set("client_id", oauth2Cfg.ClientID)
+	endSessionURL.RawQuery = params.Encode()
+	return endSessionURL.String()
 }
