@@ -250,6 +250,8 @@ func generateContributorStats(done func(), cache cache.Cache, cacheKey string, r
 	}
 	total := contributorsCommitStats["total"]
 
+	users := make(map[string]*user_model.User)
+
 	for _, v := range extendedCommitStats {
 		startingOfWeek, _ := findLastSundayBeforeDate(v.Author.Date)
 
@@ -274,9 +276,13 @@ func generateContributorStats(done func(), cache cache.Cache, cacheKey string, r
 			if len(userEmail) == 0 || userEmail == "total" {
 				continue
 			}
-			u, err := user_model.GetUserByEmail(ctx, userEmail)
-			if err != nil && !user_model.IsErrUserNotExist(err) {
-				log.Error("GetUserByEmail[repo=%q revision=%q]: %v", repo.FullName(), revision, err)
+			u, ok := users[userEmail]
+			if !ok {
+				u, err = user_model.GetUserByEmail(ctx, userEmail)
+				if err != nil && !user_model.IsErrUserNotExist(err) {
+					log.Error("GetUserByEmail[repo=%q revision=%q]: %v", repo.FullName(), revision, err)
+				}
+				users[userEmail] = u
 			}
 			if u != nil {
 				// update userEmail with user's primary email address so
