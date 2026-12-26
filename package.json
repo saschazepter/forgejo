@@ -31,7 +31,7 @@
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.44.4",
     "@github/markdown-toolbar-element": "2.2.3",
-    "@github/quote-selection": "2.1.0",
+    "@github/quote-selection": "2.2.1",
     "@github/text-expander-element": "2.9.4",
     "@google/model-viewer": "4.4.0",
     "@lezer/highlight": "1.2.5",
