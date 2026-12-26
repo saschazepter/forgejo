@@ -454,3 +454,55 @@ test.describe('PR: reload protection', () => {
     });
   });
 });
+
+test('PR: Insert link from review panel', async ({page}) => {
+  const response = await page.goto('/user2/repo1/pulls/5/files');
+  expect(response?.status()).toBe(200);
+
+  await page.locator('#review-box .js-btn-review').click();
+  const panel = page.locator('.tippy-box .review-box-panel');
+  await expect(panel).toBeVisible();
+
+  // Select text in the editor, the link dialog uses it as description
+  const textarea = panel.locator('textarea.markdown-text-editor');
+  await textarea.fill('example');
+  await textarea.selectText();
+
+  await panel.locator('button[data-md-action="new-link"]').click();
+  const newLinkModal = page.locator('[data-modal-name="new-markdown-link"][open]');
+  await expect(newLinkModal).toBeVisible();
+  // Wait until the dialog has prefilled the description from the selection
+  await expect(newLinkModal.locator('input[name="link-description"]')).toHaveValue('example');
+
+  await newLinkModal.locator('input[name="link-url"]').fill('https://example.com');
+  await newLinkModal.locator('button[data-selector-name="ok-button"]').click();
+  await expect(newLinkModal).toBeHidden();
+
+  // The panel must stay open and contain the link
+  await expect(panel).toBeVisible();
+  await expect(textarea).toHaveValue('[example](https://example.com)');
+});
+
+test('PR: Insert table from review panel', async ({page}) => {
+  const response = await page.goto('/user2/repo1/pulls/5/files');
+  expect(response?.status()).toBe(200);
+
+  await page.locator('#review-box .js-btn-review').click();
+  const panel = page.locator('.tippy-box .review-box-panel');
+  await expect(panel).toBeVisible();
+
+  await panel.locator('button[data-md-action="new-table"]').click();
+  const newTableModal = page.locator('[data-modal-name="new-markdown-table"][open]');
+  await expect(newTableModal).toBeVisible();
+
+  await newTableModal.locator('input[name="table-rows"]').fill('3');
+  await newTableModal.locator('input[name="table-columns"]').fill('2');
+  await newTableModal.locator('button[data-selector-name="ok-button"]').click();
+  await expect(newTableModal).toBeHidden();
+
+  // The panel must stay open and contain the table
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('textarea.markdown-text-editor')).toHaveValue(
+    '| Header  | Header  |\n|---------|---------|\n| Content | Content |\n| Content | Content |\n| Content | Content |\n',
+  );
+});
