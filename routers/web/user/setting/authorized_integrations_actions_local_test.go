@@ -184,7 +184,7 @@ func TestLocalConvertForm(t *testing.T) {
 			WorkflowFile: ".forgejo/workflows/test-*[",
 		}
 		_, _, err := form.convertForm(makeLocalContext(t))
-		require.ErrorContains(t, err, "invalid workflow file glob: unexpected end of input")
+		require.ErrorContains(t, err, "invalid workflow file glob: glob: syntax error at 26: unexpected end of input")
 	})
 
 	t.Run("valid git ref", func(t *testing.T) {
@@ -210,7 +210,7 @@ func TestLocalConvertForm(t *testing.T) {
 			GitRef:     "refs/[",
 		}
 		_, _, err := form.convertForm(makeLocalContext(t))
-		require.ErrorContains(t, err, "invalid git ref glob: unexpected end of input")
+		require.ErrorContains(t, err, "invalid git ref glob: glob: syntax error at 6: unexpected end of input")
 	})
 
 	t.Run("valid event", func(t *testing.T) {

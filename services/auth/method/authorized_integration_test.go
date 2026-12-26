@@ -219,7 +219,7 @@ func TestCheckClaims(t *testing.T) {
 
 		r = rules(glob("arbitrary", "[abc"))
 		c["arbitrary"] = "abc"
-		require.ErrorContains(t, ai.checkClaims(c, r), "unable to parse glob for claim rule on \"arbitrary\"; glob = \"[abc\", err = unexpected end of input")
+		require.ErrorContains(t, ai.checkClaims(c, r), "unable to parse glob for claim rule on \"arbitrary\"; glob = \"[abc\", err = glob: syntax error at 4: unexpected end of input")
 	})
 
 	t.Run("comparison ClaimGlobIn", func(t *testing.T) {
@@ -242,7 +242,7 @@ func TestCheckClaims(t *testing.T) {
 
 		r = rules(globIn("arbitrary", []string{"[abc"}))
 		c["arbitrary"] = "abc"
-		require.ErrorContains(t, ai.checkClaims(c, r), "unable to parse glob for claim rule on \"arbitrary\"; glob = \"[abc\", err = unexpected end of input")
+		require.ErrorContains(t, ai.checkClaims(c, r), "unable to parse glob for claim rule on \"arbitrary\"; glob = \"[abc\", err = glob: syntax error at 4: unexpected end of input")
 	})
 
 	t.Run("comparison ClaimGlobIn empty", func(t *testing.T) {
