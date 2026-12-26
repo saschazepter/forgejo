@@ -296,8 +296,8 @@ github.com/go-openapi/testify/enable/yaml/v2 v2.9.0 h1:lmv2n0blEITzQJs2LUffNaJud
 github.com/go-openapi/testify/enable/yaml/v2 v2.9.0/go.mod h1:GUsr41e47ALQEnvyqNFyBsl4ZET27sdu0/RGqEELpk4=
 github.com/go-openapi/testify/v2 v2.9.0 h1:X2gpUXz8bLQdeaXm+SHwbdl5T/YoecPEM3YQYmSXL0A=
 github.com/go-openapi/testify/v2 v2.9.0/go.mod h1:4gUN8jC+RqOE2qjW/vDmfyTvl5BCht4qL7oca0odrak=
-github.com/go-sql-driver/mysql v1.10.1 h1:arlSnNLq6a5yxGxV7qg9lF4j0C+KwD6NbQyKr9QL6ME=
-github.com/go-sql-driver/mysql v1.10.1/go.mod h1:M+cqaI7+xxXGG9swrdeUIoPG3Y3KCkF0pZej+SK+nWk=
+github.com/go-sql-driver/mysql v1.11.0 h1:0dFnuu2mR7g+8Smo/rL18y1WnTLgVrHttzSahf20Gb4=
+github.com/go-sql-driver/mysql v1.11.0/go.mod h1:evJsoGjlO/9BFsnfXyjtluDYb3OSGzPNOnUaBl/2Dao=
 github.com/go-task/slim-sprig v0.0.0-20210107165309-348f09dbbbc0/go.mod h1:fyg7847qk6SyHyPtNmDHnmrv/HOrqktSC+C9fM+CJOE=
 github.com/go-test/deep v1.1.1 h1:0r/53hagsehfO4bzD2Pgr/+RgHqhmf+k1Bpse2cTu1U=
 github.com/go-test/deep v1.1.1/go.mod h1:5C2ZWiW0ErCdrYzpqxLbTX7MG14M9iiw8DgHncVwcsE=
