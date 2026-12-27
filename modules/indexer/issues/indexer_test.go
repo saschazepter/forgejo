@@ -5,8 +5,6 @@ package issues
 
 import (
 	"path/filepath"
-	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -26,11 +24,27 @@ func TestMain(m *testing.M) {
 	unittest.MainTest(m)
 }
 
+// Initialize the issue indexer, and return a function that will shut it down and flush the queue so that a future test
+// can start with it's own indexer.
+func initTestIssueIndexer(t *testing.T) func() {
+	t.Helper()
+
+	<-InitIssueIndexer(true)
+	q := issueIndexerQueue
+	indexer := *globalIndexer.Load()
+
+	return func() {
+		require.NoError(t, q.FlushWithContext(t.Context(), time.Minute))
+		q.ShutdownWait(time.Minute)
+		indexer.Close()
+	}
+}
+
 func TestDBSearchIssues(t *testing.T) {
 	require.NoError(t, unittest.PrepareTestDatabase())
 
 	defer test.MockVariableValue(&setting.Indexer.IssueType, "db")()
-	<-InitIssueIndexer(true)
+	defer initTestIssueIndexer(t)()
 
 	t.Run("search issues with keyword", searchIssueWithKeyword)
 	t.Run("search issues in repo", searchIssueInRepo)
@@ -426,32 +440,36 @@ func TestBleveDeleteIssue(t *testing.T) {
 	tmp := t.TempDir()
 	defer test.MockVariableValue(&setting.Indexer.IssuePath, filepath.Join(tmp, "indexers/issues.bleve"))()
 	defer test.MockVariableValue(&setting.Indexer.IssueType, "bleve")()
-	<-InitIssueIndexer(true)
+	defer initTestIssueIndexer(t)()
 
 	ctx := t.Context()
 	issue := unittest.AssertExistsAndLoadBean(t, &issues.Issue{ID: 1})
-	UpdateIssueIndexer(ctx, issue.ID)
-
 	opts := &internal.SearchOptions{
 		RepoIDs: []int64{issue.RepoID},
 	}
 	opts.WithKeyword(ctx, "first")
 
-	assert.Eventually(t, func() bool {
+	// Will be indexed from InitIssueIndexer, asynchronously, wait for it:
+	assert.EventuallyWithT(t, func(t *assert.CollectT) {
 		ids, _, err := SearchIssues(ctx, opts)
-		if err != nil && strings.Contains(err.Error(), "not ready") {
-			return false
-		}
 		assert.NoError(t, err)
+		assert.Contains(t, ids, issue.ID)
+	}, time.Second*60, time.Millisecond*100, "failed to find initially indexed issue")
 
-		assert.NoError(t, err)
-		return slices.Contains(ids, issue.ID)
-	}, time.Second*60, time.Millisecond*100, "failed to update issue")
-
+	// There should only be one index update for issue.ID occurring, and it should have completed in order for the
+	// previous assertion to pass.  But just in case, actually delete the issue from the DB.  Otherwise, tf there's
+	// another index operation enqueued somewhere, it could recreate the indexed record since the DB record still
+	// exists.
+	unittest.AssertSuccessfulDelete(t, &issues.Stopwatch{IssueID: issue.ID})
+	unittest.AssertSuccessfulDelete(t, &issues.TrackedTime{IssueID: issue.ID})
+	unittest.AssertSuccessfulDelete(t, &issues.Issue{ID: issue.ID})
+	// queue the indexer delete:
 	DeleteIssueIndexer(ctx, issue.ID)
-	assert.Eventually(t, func() bool {
+
+	// Wait for search to no longer find the issue after the delete:
+	assert.EventuallyWithT(t, func(t *assert.CollectT) {
 		ids, _, err := SearchIssues(ctx, opts)
 		assert.NoError(t, err)
-		return !slices.Contains(ids, issue.ID)
-	}, time.Second*60, time.Millisecond*100, "failed to delete issue")
+		assert.NotContains(t, ids, issue.ID)
+	}, time.Second*60, time.Millisecond*100, "failed to delete issue from index")
 }

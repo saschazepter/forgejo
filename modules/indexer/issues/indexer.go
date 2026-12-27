@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"os"
 	"runtime/pprof"
+	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -25,6 +27,7 @@ import (
 	"forgejo.org/modules/process"
 	"forgejo.org/modules/queue"
 	"forgejo.org/modules/setting"
+	"forgejo.org/modules/sync"
 	"forgejo.org/modules/util"
 	"forgejo.org/modules/util/donotpanic"
 )
@@ -173,6 +176,8 @@ func InitIssueIndexer(syncReindex bool) <-chan struct{} {
 	return done
 }
 
+var issueIndexerLocks = sync.MutexMap{}
+
 func getIssueIndexerQueueHandler(ctx context.Context) func(items ...*IndexerMetadata) []*IndexerMetadata {
 	return func(items ...*IndexerMetadata) []*IndexerMetadata {
 		var unhandled []*IndexerMetadata
@@ -181,16 +186,28 @@ func getIssueIndexerQueueHandler(ctx context.Context) func(items ...*IndexerMeta
 		for _, item := range items {
 			log.Trace("IndexerMetadata Process: %d %v %t", item.ID, item.IDs, item.IsDelete)
 			if item.IsDelete {
+				slices.Sort(item.IDs)               // deadlock prevention: consistent ordering
+				item.IDs = slices.Compact(item.IDs) // deadlock prevention: remove duplicates
+				unlock := make([]func(), len(item.IDs))
+				for i, id := range item.IDs {
+					unlock[i] = issueIndexerLocks.Lock(strconv.FormatInt(id, 10))
+				}
 				if err := indexer.Delete(ctx, item.IDs...); err != nil {
 					log.Error("Issue indexer handler: failed to from index: %v Error: %v", item.IDs, err)
 					unhandled = append(unhandled, item)
 				}
+				for _, u := range unlock {
+					u()
+				}
 				continue
 			}
+
+			unlock := issueIndexerLocks.Lock(strconv.FormatInt(item.ID, 10))
 			data, existed, err := getIssueIndexerData(ctx, item.ID)
 			if err != nil {
 				log.Error("Issue indexer handler: failed to get issue data of %d: %v", item.ID, err)
 				unhandled = append(unhandled, item)
+				unlock()
 				continue
 			}
 			if !existed {
@@ -198,13 +215,16 @@ func getIssueIndexerQueueHandler(ctx context.Context) func(items ...*IndexerMeta
 					log.Error("Issue indexer handler: failed to delete issue %d from index: %v", item.ID, err)
 					unhandled = append(unhandled, item)
 				}
+				unlock()
 				continue
 			}
 			if err := indexer.Index(ctx, data); err != nil {
 				log.Error("Issue indexer handler: failed to index issue %d: %v", item.ID, err)
 				unhandled = append(unhandled, item)
+				unlock()
 				continue
 			}
+			unlock()
 		}
 
 		return unhandled
