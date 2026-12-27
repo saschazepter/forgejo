@@ -575,6 +575,8 @@ export function initRepoPullRequestReview() {
       maxWidth: 'none',
       interactive: true,
       hideOnClick: true,
+      // Keep the panel open while a modal dialog (e.g. "Add a link" or "Add table") is open
+      onHide: () => !document.querySelector('dialog:modal'),
     });
 
     $closeBtn.on('click', (e) => {
