@@ -190,6 +190,10 @@ func (*NullNotifier) TransferRepository(ctx context.Context, doer *user_model.Us
 func (*NullNotifier) RemoveTeamMember(ctx context.Context, doer, oldMember *user_model.User, team *org_model.Team) {
 }
 
+// AddTeamMember is a place holder function
+func (*NullNotifier) AddTeamMember(ctx context.Context, doer, newMember *user_model.User, team *org_model.Team) {
+}
+
 // SyncPushCommits places a place holder function
 func (*NullNotifier) SyncPushCommits(ctx context.Context, pusher *user_model.User, repo *repo_model.Repository, opts *repository.PushUpdateOptions, commits *repository.PushCommits) {
 }

@@ -214,9 +214,17 @@ func (m *mailNotifier) RepoPendingTransfer(ctx context.Context, doer, newOwner *
 }
 
 func (m *mailNotifier) RemoveTeamMember(ctx context.Context, doer, oldMember *user_model.User, team *org_model.Team) {
-	if doer != oldMember {
+	if doer.ID != oldMember.ID {
 		if err := MailRemoveTeamMember(ctx, doer, oldMember, team); err != nil {
 			log.Error("MailRemoveTeamMember: %v", err)
+		}
+	}
+}
+
+func (m *mailNotifier) AddTeamMember(ctx context.Context, doer, newMember *user_model.User, team *org_model.Team) {
+	if doer.ID != newMember.ID {
+		if err := MailAddTeamMember(ctx, doer, newMember, team); err != nil {
+			log.Error("AddTeamMember: %v", err)
 		}
 	}
 }

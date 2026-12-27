@@ -32,6 +32,7 @@ type Notifier interface {
 	RepoPendingTransfer(ctx context.Context, doer, newOwner *user_model.User, repo *repo_model.Repository)
 
 	RemoveTeamMember(ctx context.Context, doer, oldMember *user_model.User, team *org_model.Team)
+	AddTeamMember(ctx context.Context, doer, newMember *user_model.User, team *org_model.Team)
 
 	NewIssue(ctx context.Context, issue *issues_model.Issue, mentions []*user_model.User)
 	IssueChangeStatus(ctx context.Context, doer *user_model.User, prInfo *issues_model.PRNotificationInfo, issue *issues_model.Issue, actionComment *issues_model.Comment, closeOrReopen bool)

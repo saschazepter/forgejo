@@ -327,6 +327,13 @@ func RemoveTeamMember(ctx context.Context, doer, oldMember *user_model.User, tea
 	}
 }
 
+// AddTeamMember notifies the addition of a member to a team
+func AddTeamMember(ctx context.Context, doer, newMember *user_model.User, team *org_model.Team) {
+	for _, notifier := range notifiers {
+		notifier.AddTeamMember(ctx, doer, newMember, team)
+	}
+}
+
 // PushCommits notifies commits pushed to notifiers
 func PushCommits(ctx context.Context, pusher *user_model.User, repo *repo_model.Repository, opts *repository.PushUpdateOptions, commits *repository.PushCommits) {
 	for _, notifier := range notifiers {
