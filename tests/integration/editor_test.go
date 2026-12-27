@@ -12,7 +12,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path"
+	"strings"
 	"testing"
 
 	auth_model "forgejo.org/models/auth"
@@ -574,5 +576,31 @@ index 0000000000000000000000000000000000000000..be399c4b817c2fd9e1e6781ed6af75ef
 		gitRepo, err := git.OpenRepository(t.Context(), repo.RepoPath())
 		require.NoError(t, err)
 		defer gitRepo.Close()
+	})
+}
+
+func TestCherrypickView(t *testing.T) {
+	onApplicationRun(t, func(t *testing.T, u *url.URL) {
+		repo := forgery.CreateRepository(t, nil, nil)
+		session := loginUser(t, repo.OwnerName)
+
+		repoPath := t.TempDir()
+		require.NoError(t, git.InitRepository(git.DefaultContext, repoPath, false, git.Sha1ObjectFormat.Name()))
+
+		file, err := os.Create(path.Join(repoPath, "cherrying"))
+		require.NoError(t, err)
+		defer file.Close()
+
+		require.NoError(t, git.NewCommand(t.Context(), "add", ".").Run(&git.RunOpts{Dir: repoPath}))
+		require.NoError(t, git.NewCommand(t.Context(), "commit", "--allow-empty-message", "-m", "").Run(&git.RunOpts{Dir: repoPath}))
+		stdout, _, err := git.NewCommand(t.Context(), "rev-parse", "HEAD").RunStdString(&git.RunOpts{Dir: repoPath})
+		require.NoError(t, err)
+
+		u.Path = repo.FullName() + ".git"
+		u.User = url.UserPassword(repo.OwnerName, userPassword)
+		require.NoError(t, git.NewCommand(t.Context(), "push").AddDynamicArguments(u.String(), "HEAD:main").Run(&git.RunOpts{Dir: repoPath}))
+
+		req := NewRequestf(t, "GET", "%s/_cherrypick/%s/main", repo.FullName(), strings.TrimSpace(stdout))
+		session.MakeRequest(t, req, http.StatusOK)
 	})
 }
