@@ -352,7 +352,7 @@ jobs:
           make coverage-show-percentage
       - if: forgejo.event_name == 'pull_request' && (steps.coverage-unit.outputs.cache-hit && steps.coverage-e2e.outputs.cache-hit && steps.coverage-sqlite.outputs.cache-hit)
         name: create or update the coverage report in a pull request comment
-        uses: https://codeberg.org/clouds666/unkai@38c76b3c8e2c2ef6d3fbacc8b4b29dee0ef578f1 # v0.2.18
+        uses: https://codeberg.org/clouds666/unkai@c05500a6105432a8ad46246203280481b4f0f550 # v0.2.19
         with:
           token: ${{ forgejo.TOKEN }}
       - if: forgejo.event_name != 'pull_request' && (steps.coverage-unit.outputs.cache-hit && steps.coverage-e2e.outputs.cache-hit && steps.coverage-sqlite.outputs.cache-hit)
