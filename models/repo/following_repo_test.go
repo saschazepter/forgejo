@@ -11,6 +11,11 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+func Test_FollowingRepoInbox(t *testing.T) {
+	sut := FollowingRepo{URI: "http://localhost:3000/api/v1/activitypub/repo-id/1"}
+	assert.Equal(t, "http://localhost:3000/api/v1/activitypub/repo-id/1/inbox", sut.Inbox())
+}
+
 func Test_FollowingRepoValidation(t *testing.T) {
 	sut := FollowingRepo{
 		RepoID:           12,

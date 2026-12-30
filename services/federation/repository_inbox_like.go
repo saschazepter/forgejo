@@ -5,15 +5,12 @@ package federation
 
 import (
 	"context"
-	"fmt"
 	"net/http"
-	"net/url"
 	"time"
 
 	"forgejo.org/models/forgefed"
 	"forgejo.org/models/repo"
 	"forgejo.org/models/user"
-	"forgejo.org/modules/activitypub"
 	fm "forgejo.org/modules/forgefed"
 	"forgejo.org/modules/log"
 	"forgejo.org/modules/validation"
@@ -48,24 +45,25 @@ func ProcessLikeActivity(ctx context.Context, activity *ap.Activity, repositoryI
 		return ServiceResult{}, NewErrNotAcceptablef("LatestActivity: activity already processed: %v", err)
 	}
 
-	// parse objectID (repository)
 	objectID, err := fm.NewRepositoryID(constructorLikeActivity.Object.GetID().String(), string(forgefed.ForgejoSourceType))
 	if err != nil {
 		return ServiceResult{}, NewErrNotAcceptablef("Parsing repo objectID failed: %v", err)
 	}
-	if objectID.ID != fmt.Sprint(repositoryID) {
-		return ServiceResult{}, NewErrNotAcceptablef("Invalid repoId: %v", err)
-	}
 	log.Trace("Object accepted: %#v", objectID)
 
-	// execute the activity if the repo was not stared already
-	alreadyStared := repo.IsStaring(ctx, user.ID, repositoryID)
-	if !alreadyStared {
-		err = repo.StarRepo(ctx, user.ID, repositoryID, true)
-		if err != nil {
-			return ServiceResult{}, NewErrNotAcceptablef("Staring failed: %v", err)
-		}
+	// execute the activity if the repo was not starred already
+	_, err = repo.GetStar(ctx, user.ID, repositoryID)
+	if err == nil {
+		return ServiceResult{}, NewErrNotAcceptablef("The repo is already starred")
+	} else if !repo.IsErrStarNotExist(err) {
+		return ServiceResult{}, NewErrNotAcceptablef("Failed to fetch the star: %v", err)
 	}
+
+	err = repo.StarRepo(ctx, user.ID, repositoryID, true)
+	if err != nil {
+		return ServiceResult{}, NewErrNotAcceptablef("Staring failed: %v", err)
+	}
+
 	federationHost.LatestActivity = activity.StartTime
 	err = forgefed.UpdateFederationHost(ctx, federationHost)
 	if err != nil {
@@ -106,53 +104,17 @@ func DeleteFollowingRepos(ctx context.Context, localRepoID int64) error {
 }
 
 func SendLikeActivities(ctx context.Context, doer user.User, repoID int64) error {
-	followingRepos, err := repo.FindFollowingReposByRepoID(ctx, repoID)
-	log.Trace("Federated Repos is: %#v", followingRepos)
+	// TODO: The repository APActorID should be fetched from the the database.
+	id := repo.APActorID(repoID)
+	object, err := fm.NewRepositoryID(id, string(forgefed.ForgejoSourceType))
 	if err != nil {
 		return err
 	}
 
-	if len(followingRepos) == 0 {
-		return nil
-	}
-
-	likeActivityList := make([]fm.ForgeLike, 0)
-	var hosts []*url.URL
-	for _, followingRepo := range followingRepos {
-		log.Trace("Found following repo: %#v", followingRepo)
-		target := followingRepo.URI
-		hostURL, err := url.Parse(target)
-		if err != nil {
-			return fmt.Errorf("invalid repository URL: %w", err)
-		}
-		hosts = append(hosts, hostURL)
-		likeActivity, err := fm.NewForgeLike(doer.APActorID(), target, time.Now())
-		if err != nil {
-			return err
-		}
-		likeActivityList = append(likeActivityList, likeActivity)
-	}
-
-	apclientFactory, err := activitypub.GetClientFactory(ctx)
+	activity, err := fm.NewForgeLike(doer.APActorID(), object.AsURI(), time.Now())
 	if err != nil {
 		return err
 	}
-	apclient, err := apclientFactory.WithKeys(ctx, &doer, doer.APActorID()+"#main-key", hosts)
-	if err != nil {
-		return err
-	}
-	for i, activity := range likeActivityList {
-		activity.StartTime = activity.StartTime.Add(time.Duration(i) * time.Second)
-		json, err := activity.MarshalJSON()
-		if err != nil {
-			return err
-		}
 
-		_, err = apclient.Post(json, fmt.Sprintf("%v/inbox", activity.Object))
-		if err != nil {
-			log.Error("error %v while sending activity: %#v", err, activity)
-		}
-	}
-
-	return nil
+	return SendRepositoryActivities(ctx, activity.Activity, doer, repoID)
 }

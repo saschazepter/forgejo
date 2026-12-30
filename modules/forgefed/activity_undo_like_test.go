@@ -14,11 +14,31 @@ import (
 	"forgejo.org/modules/validation"
 
 	ap "github.com/go-ap/activitypub"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
+func Test_NewForgeUndoLikeFromActivity(t *testing.T) {
+	startTime, _ := time.Parse("2006-Jan-02", "2024-Mar-27")
+	activity := ap.Activity{
+		Type:      ap.UndoType,
+		Actor:     ap.IRI("https://repo.prod.meissa.de/api/v1/activitypub/user-id/1"),
+		StartTime: startTime,
+		Object: &ap.Activity{
+			Type:   ap.LikeType,
+			Actor:  ap.IRI("https://repo.prod.meissa.de/api/v1/activitypub/user-id/1"),
+			Object: ap.IRI("https://codeberg.org/api/v1/activitypub/repository-id/1"),
+		},
+	}
+
+	forgefedUndoLike, err := forgefed.NewForgeUndoLikeFromActivity(&activity)
+	require.NoError(t, err)
+
+	like, _ := forgefedUndoLike.Like()
+	assert.Equal(t, "https://codeberg.org/api/v1/activitypub/repository-id/1", like.Object.GetLink().String())
+}
+
 func Test_NewForgeUndoLike(t *testing.T) {
-	actorIRI := "https://repo.prod.meissa.de/api/v1/activitypub/user-id/1"
-	objectIRI := "https://codeberg.org/api/v1/activitypub/repository-id/1"
 	want := []byte(`{"type":"Undo","startTime":"2024-03-27T00:00:00Z",` +
 		`"actor":"https://repo.prod.meissa.de/api/v1/activitypub/user-id/1",` +
 		`"object":{` +
@@ -26,23 +46,16 @@ func Test_NewForgeUndoLike(t *testing.T) {
 		`"actor":"https://repo.prod.meissa.de/api/v1/activitypub/user-id/1",` +
 		`"object":"https://codeberg.org/api/v1/activitypub/repository-id/1"}}`)
 
+	actorIRI := "https://repo.prod.meissa.de/api/v1/activitypub/user-id/1"
+	objectIRI := "https://codeberg.org/api/v1/activitypub/repository-id/1"
 	startTime, _ := time.Parse("2006-Jan-02", "2024-Mar-27")
+
 	sut, err := forgefed.NewForgeUndoLike(actorIRI, objectIRI, startTime)
-	if err != nil {
-		t.Errorf("unexpected error: %v\n", err)
-	}
-	if valid, _ := validation.IsValid(sut); !valid {
-		t.Errorf("sut expected to be valid: %v\n", sut.Validate())
-	}
+	require.NoError(t, err)
 
 	got, err := sut.MarshalJSON()
-	if err != nil {
-		t.Errorf("MarshalJSON() error = \"%v\"", err)
-		return
-	}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("MarshalJSON() got = %q, want %q", got, want)
-	}
+	require.NoError(t, err)
+	assert.True(t, reflect.DeepEqual(got, want), "MarshalJSON()\n got: %q,\n want: %q", got, want)
 }
 
 func Test_UndoLikeMarshalJSON(t *testing.T) {
@@ -53,7 +66,6 @@ func Test_UndoLikeMarshalJSON(t *testing.T) {
 	}
 
 	startTime, _ := time.Parse("2006-Jan-02", "2024-Mar-27")
-	like, _ := forgefed.NewForgeLike("https://repo.prod.meissa.de/api/v1/activitypub/user-id/1", "https://codeberg.org/api/v1/activitypub/repository-id/1", startTime)
 	tests := map[string]testPair{
 		"empty": {
 			item: forgefed.ForgeUndoLike{},
@@ -65,7 +77,11 @@ func Test_UndoLikeMarshalJSON(t *testing.T) {
 					StartTime: startTime,
 					Actor:     ap.IRI("https://repo.prod.meissa.de/api/v1/activitypub/user-id/1"),
 					Type:      ap.UndoType,
-					Object:    like,
+					Object: &ap.Activity{
+						Type:   ap.LikeType,
+						Actor:  ap.IRI("https://repo.prod.meissa.de/api/v1/activitypub/user-id/1"),
+						Object: ap.IRI("https://codeberg.org/api/v1/activitypub/repository-id/1"),
+					},
 				},
 			},
 			want: []byte(`{"type":"Undo",` +
@@ -73,7 +89,6 @@ func Test_UndoLikeMarshalJSON(t *testing.T) {
 				`"actor":"https://repo.prod.meissa.de/api/v1/activitypub/user-id/1",` +
 				`"object":{` +
 				`"type":"Like",` +
-				`"startTime":"2024-03-27T00:00:00Z",` +
 				`"actor":"https://repo.prod.meissa.de/api/v1/activitypub/user-id/1",` +
 				`"object":"https://codeberg.org/api/v1/activitypub/repository-id/1"}}`),
 		},
@@ -87,7 +102,7 @@ func Test_UndoLikeMarshalJSON(t *testing.T) {
 				return
 			}
 			if !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("MarshalJSON() got = %q\nwant %q", got, tt.want)
+				t.Errorf("MarshalJSON()\ngot = %q\nwant = %q", got, tt.want)
 			}
 		})
 	}
@@ -101,7 +116,6 @@ func Test_UndoLikeUnmarshalJSON(t *testing.T) {
 	}
 
 	startTime, _ := time.Parse("2006-Jan-02", "2024-Mar-27")
-	like, _ := forgefed.NewForgeLike("https://repo.prod.meissa.de/api/v1/activitypub/user-id/1", "https://codeberg.org/api/v1/activitypub/repository-id/1", startTime)
 
 	tests := map[string]testPair{
 		"valid": {
@@ -110,7 +124,6 @@ func Test_UndoLikeUnmarshalJSON(t *testing.T) {
 				`"actor":"https://repo.prod.meissa.de/api/v1/activitypub/user-id/1",` +
 				`"object":{` +
 				`"type":"Like",` +
-				`"startTime":"2024-03-27T00:00:00Z",` +
 				`"actor":"https://repo.prod.meissa.de/api/v1/activitypub/user-id/1",` +
 				`"object":"https://codeberg.org/api/v1/activitypub/repository-id/1"}}`),
 			want: &forgefed.ForgeUndoLike{
@@ -118,7 +131,11 @@ func Test_UndoLikeUnmarshalJSON(t *testing.T) {
 					StartTime: startTime,
 					Actor:     ap.IRI("https://repo.prod.meissa.de/api/v1/activitypub/user-id/1"),
 					Type:      ap.UndoType,
-					Object:    like,
+					Object: &ap.Activity{
+						Type:   ap.LikeType,
+						Actor:  ap.IRI("https://repo.prod.meissa.de/api/v1/activitypub/user-id/1"),
+						Object: ap.IRI("https://codeberg.org/api/v1/activitypub/repository-id/1"),
+					},
 				},
 			},
 			wantErr: nil,
@@ -142,106 +159,128 @@ func Test_UndoLikeUnmarshalJSON(t *testing.T) {
 				}
 				return
 			}
-			remarshalledgot, _ := got.MarshalJSON()
-			remarshalledwant, _ := test.want.MarshalJSON()
-			if !reflect.DeepEqual(remarshalledgot, remarshalledwant) {
-				t.Errorf("UnmarshalJSON() got = %#v\nwant %#v", got, test.want)
-			}
+			gotJSON, _ := got.MarshalJSON()
+			wantJSON, _ := test.want.MarshalJSON()
+			assert.True(t, reflect.DeepEqual(gotJSON, wantJSON), "UnmarshalJSON() got = %#v\nwant %#v", got, test.want)
 		})
 	}
 }
 
 func TestActivityValidationUndo(t *testing.T) {
-	sut := new(forgefed.ForgeUndoLike)
+	startTime, _ := time.Parse("2006-Jan-02", "2024-Mar-27")
 
-	_ = sut.UnmarshalJSON([]byte(`
-		{"type":"Undo",
-		 "startTime":"2024-03-27T00:00:00Z",
-		 "actor":"https://repo.prod.meissa.de/api/v1/activitypub/user-id/1",
-		 "object":{
-		   "type":"Like",
-		   "actor":"https://repo.prod.meissa.de/api/v1/activitypub/user-id/1",
-		   "object":"https://codeberg.org/api/v1/activitypub/repository-id/1"}}`))
-	if res, _ := validation.IsValid(sut); !res {
-		t.Errorf("sut expected to be valid: %v\n", sut.Validate())
-	}
+	t.Run("Successful", func(t *testing.T) {
+		sut := forgefed.ForgeUndoLike{}
+		sut.Type = ap.UndoType
+		sut.Actor = ap.IRI("https://repo.prod.meissa.de/api/v1/activitypub/user-id/1")
+		sut.StartTime = startTime
+		sut.Object = ap.Activity{
+			Type:   ap.LikeType,
+			Actor:  ap.IRI("https://repo.prod.meissa.de/api/v1/activitypub/user-id/1"),
+			Object: ap.IRI("https://codeberg.org/api/v1/activitypub/repository-id/1"),
+		}
+		res, err := validation.IsValid(sut)
+		require.NoError(t, err)
+		assert.True(t, res)
+	})
 
-	_ = sut.UnmarshalJSON([]byte(`
-		{"startTime":"2024-03-27T00:00:00Z",
-		"actor":"https://repo.prod.meissa.de/api/v1/activitypub/user-id/1",
-		"object":{
-		  "type":"Like",
-		  "startTime":"2024-03-27T00:00:00Z",
-		  "actor":"https://repo.prod.meissa.de/api/v1/activitypub/user-id/1",
-		  "object":"https://codeberg.org/api/v1/activitypub/repository-id/1"}}`))
-	if err := validateAndCheckError(sut, "Value type should not be empty"); err != nil {
-		t.Error(*err)
-	}
+	t.Run("Valid even with not normalized actors", func(t *testing.T) {
+		sut := forgefed.ForgeUndoLike{}
+		sut.Type = ap.UndoType
+		sut.Actor = ap.IRI("https://repo.prod.meissa.de/api/v1/activitypub/USER-id/1")
+		sut.StartTime = startTime
+		sut.Object = ap.Activity{
+			Type:   ap.LikeType,
+			Actor:  ap.IRI("https://repo.prod.meissa.de/api/v1/activitypub/user-id/1"),
+			Object: ap.IRI("https://codeberg.org/api/v1/activitypub/repository-id/1"),
+		}
+		res, err := validation.IsValid(sut)
+		require.NoError(t, err)
+		assert.True(t, res)
+	})
 
-	_ = sut.UnmarshalJSON([]byte(`
-		{"type":"Undo",
-		 "startTime":"2024-03-27T00:00:00Z",
-		 "object":{
-		   "type":"Like",
-		   "actor":"https://repo.prod.meissa.de/api/v1/activitypub/user-id/1",
-		   "object":"https://codeberg.org/api/v1/activitypub/repository-id/1"}}`))
-	if err := validateAndCheckError(sut, "Actor should not be nil."); err != nil {
-		t.Error(*err)
-	}
+	t.Run("Type missing", func(t *testing.T) {
+		sut := forgefed.ForgeUndoLike{}
+		sut.Actor = ap.IRI("https://repo.prod.meissa.de/api/v1/activitypub/user-id/1")
+		sut.StartTime = startTime
+		sut.Object = ap.Activity{
+			Type:   ap.LikeType,
+			Actor:  ap.IRI("https://repo.prod.meissa.de/api/v1/activitypub/user-id/1"),
+			Object: ap.IRI("https://codeberg.org/api/v1/activitypub/repository-id/1"),
+		}
+		res, err := validation.IsValid(sut)
+		require.ErrorIs(t, err, validation.ErrNotValid{Message: "forgefed.ForgeUndoLike: Value type should not be empty\nField type contains the value <nil>, which is not in allowed subset [Undo]"})
+		assert.False(t, res)
+	})
 
-	_ = sut.UnmarshalJSON([]byte(`
-		{"type":"Undo",
-		"startTime":"2024-03-27T00:00:00Z",
-		"actor":"string",
-		"object":{
-		"type":"Like",
-			"actor":"https://repo.prod.meissa.de/api/v1/activitypub/user-id/1",
-			"object":"https://codeberg.org/api/v1/activitypub/repository-id/1"}}`))
-	if err := validateAndCheckError(sut, "Actor should not be nil."); err != nil {
-		t.Error(*err)
-	}
+	t.Run("Actor missing", func(t *testing.T) {
+		sut := forgefed.ForgeUndoLike{}
+		sut.Type = ap.UndoType
+		sut.StartTime = startTime
+		sut.Object = ap.Activity{
+			Type:   ap.LikeType,
+			Actor:  ap.IRI("https://repo.prod.meissa.de/api/v1/activitypub/user-id/1"),
+			Object: ap.IRI("https://codeberg.org/api/v1/activitypub/repository-id/1"),
+		}
+		res, err := validation.IsValid(sut)
+		require.ErrorIs(t, err, validation.ErrNotValid{Message: "forgefed.ForgeUndoLike: Field actor must not be nil"})
+		assert.False(t, res)
+	})
 
-	_ = sut.UnmarshalJSON([]byte(`
-		{"type":"Undo",
-		"startTime":"2024-03-27T00:00:00Z",
-		"actor":"https://repo.prod.meissa.de/api/v1/activitypub/user-id/1"
-		}`))
-	if err := validateAndCheckError(sut, "object should not be empty."); err != nil {
-		t.Error(*err)
-	}
+	t.Run("Like type missing", func(t *testing.T) {
+		sut := forgefed.ForgeUndoLike{}
+		sut.Type = ap.UndoType
+		sut.Actor = ap.IRI("https://repo.prod.meissa.de/api/v1/activitypub/user-id/1")
+		sut.StartTime = startTime
+		sut.Object = ap.Activity{
+			Actor:  ap.IRI("https://repo.prod.meissa.de/api/v1/activitypub/user-id/1"),
+			Object: ap.IRI("https://codeberg.org/api/v1/activitypub/repository-id/1"),
+		}
+		res, err := validation.IsValid(sut)
+		require.ErrorIs(t, err, validation.ErrNotValid{Message: "forgefed.ForgeUndoLike: Value object.type should not be empty\nField object.type contains the value <nil>, which is not in allowed subset [Like]"})
+		assert.False(t, res)
+	})
 
-	_ = sut.UnmarshalJSON([]byte(`
-		{"type":"Undo",
-		"startTime":"2024-03-27T00:00:00Z",
-		"actor":"https://repo.prod.meissa.de/api/v1/activitypub/user-id/1",
-		"object":{
-		  "startTime":"2024-03-27T00:00:00Z",
-		  "actor":"https://repo.prod.meissa.de/api/v1/activitypub/user-id/1",
-		  "object":"https://codeberg.org/api/v1/activitypub/repository-id/1"}}`))
-	if err := validateAndCheckError(sut, "object is not of type Activity"); err != nil {
-		t.Error(*err)
-	}
+	t.Run("Like actor missing", func(t *testing.T) {
+		sut := forgefed.ForgeUndoLike{}
+		sut.Type = ap.UndoType
+		sut.Actor = ap.IRI("https://repo.prod.meissa.de/api/v1/activitypub/user-id/1")
+		sut.StartTime = startTime
+		sut.Object = ap.Activity{
+			Type:   ap.LikeType,
+			Object: ap.IRI("https://codeberg.org/api/v1/activitypub/repository-id/1"),
+		}
+		res, err := validation.IsValid(sut)
+		require.ErrorIs(t, err, validation.ErrNotValid{Message: "forgefed.ForgeUndoLike: Field object.actor must not be nil"})
+		assert.False(t, res)
+	})
 
-	_ = sut.UnmarshalJSON([]byte(`
-		{"type":"Undo",
-		"startTime":"2024-03-27T00:00:00Z",
-		"actor":"https://repo.prod.meissa.de/api/v1/activitypub/user-id/1",
-		"object":{
-		  "type":"Like",
-		  "object":""}}`))
-	if err := validateAndCheckError(sut, "Object.Actor should not be nil."); err != nil {
-		t.Error(*err)
-	}
+	t.Run("Like object missing", func(t *testing.T) {
+		sut := forgefed.ForgeUndoLike{}
+		sut.Type = ap.UndoType
+		sut.Actor = ap.IRI("https://repo.prod.meissa.de/api/v1/activitypub/user-id/1")
+		sut.StartTime = startTime
+		sut.Object = ap.Activity{
+			Type:  ap.LikeType,
+			Actor: ap.IRI("https://repo.prod.meissa.de/api/v1/activitypub/user-id/1"),
+		}
+		res, err := validation.IsValid(sut)
+		require.ErrorIs(t, err, validation.ErrNotValid{Message: "forgefed.ForgeUndoLike: Field object.object must not be nil"})
+		assert.False(t, res)
+	})
 
-	_ = sut.UnmarshalJSON([]byte(`
-		{"type":"Undo",
-		"startTime":"2024-03-27T00:00:00Z",
-		"actor":"https://repo.prod.meissa.de/api/v1/activitypub/user-id/1",
-		"object":{
-		  "type":"Like",
-		  "startTime":"2024-03-27T00:00:00Z",
-		  "actor":"https://repo.prod.meissa.de/api/v1/activitypub/user-id/1"}}`))
-	if err := validateAndCheckError(sut, "Object.Object should not be nil."); err != nil {
-		t.Error(*err)
-	}
+	t.Run("Undo and like actor are different", func(t *testing.T) {
+		sut := forgefed.ForgeUndoLike{}
+		sut.Type = ap.UndoType
+		sut.Actor = ap.IRI("https://repo.prod.meissa.de/api/v1/activitypub/user-id/1")
+		sut.StartTime = startTime
+		sut.Object = ap.Activity{
+			Type:   ap.LikeType,
+			Actor:  ap.IRI("https://repo.prod.meissa.de/api/v1/activitypub/user-id/2"),
+			Object: ap.IRI("https://codeberg.org/api/v1/activitypub/repository-id/1"),
+		}
+		res, err := validation.IsValid(sut)
+		require.ErrorIs(t, err, validation.ErrNotValid{Message: "forgefed.ForgeUndoLike: The undo actor and undo.object actor has to be the same"})
+		assert.False(t, res)
+	})
 }
