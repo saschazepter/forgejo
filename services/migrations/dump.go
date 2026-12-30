@@ -694,9 +694,11 @@ func RestoreRepository(ctx context.Context, baseDir, ownerName, repoName string,
 		return err
 	}
 	tp, _ := strconv.Atoi(opts["service_type"])
+	isPrivate, _ := strconv.ParseBool(opts["is_private"])
 
 	migrateOpts := base.MigrateOptions{
 		GitServiceType: structs.GitServiceType(tp),
+		Private:        isPrivate,
 	}
 	if err := updateOptionsUnits(&migrateOpts, units); err != nil {
 		return err
