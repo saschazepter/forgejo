@@ -92,6 +92,7 @@ func TestDumpRestore(t *testing.T) {
 		require.NoError(t, err)
 
 		newrepo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{Name: newreponame})
+		assert.False(t, newrepo.IsPrivate)
 
 		//
 		// Phase 3: dump restored from the Gitea instance to the filesystem
@@ -109,6 +110,39 @@ func TestDumpRestore(t *testing.T) {
 			basePath: basePath,
 		}
 		comparator.assertEquals(repo, newrepo)
+	})
+}
+
+func TestRestorePrivateRepository(t *testing.T) {
+	onApplicationRun(t, func(t *testing.T, u *url.URL) {
+		defer test.MockVariableValue(&setting.Migrations.AllowUnencrypted, true)()
+		defer test.MockVariableValue(&setting.Migrations.AllowLocalNetworks, true)()
+		defer test.MockVariableValue(&setting.AppVer, "1.16.0")()
+
+		require.NoError(t, migrations_allowlist.Init())
+
+		repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{Name: "repo1"})
+		repoOwner := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: repo.OwnerID})
+		session := loginUser(t, repoOwner.Name)
+		token := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeWriteIssue, auth_model.AccessTokenScopeWriteRepository, auth_model.AccessTokenScopeReadMisc)
+
+		basePath := t.TempDir()
+		ctx := t.Context()
+		opts := migrations.MigrateOptions{
+			GitServiceType: structs.GiteaService,
+			Private:        true,
+			AuthToken:      token,
+			CloneAddr:      repo.CloneLink().HTTPS,
+			RepoName:       repo.Name,
+		}
+		require.NoError(t, migrations.DumpRepository(ctx, basePath, repoOwner.Name, opts))
+
+		d := filepath.Join(basePath, repo.OwnerName, repo.Name)
+		restoredName := "restored-private"
+		require.NoError(t, migrations.RestoreRepository(ctx, d, repo.OwnerName, restoredName, nil, false))
+
+		restored := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{Name: restoredName})
+		assert.True(t, restored.IsPrivate)
 	})
 }
 
