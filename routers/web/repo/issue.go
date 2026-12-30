@@ -324,7 +324,12 @@ func issues(ctx *context.Context, milestoneID, projectID int64, isPullOption opt
 		isShowClosed = opts.IsClosed
 		sortType = opts.SortBy.ToIssueSort()
 		posterID = opts.PosterID.ValueOrZeroValue()
-		assigneeID = opts.AssigneeID.ValueOrZeroValue()
+		if has, value := opts.AssigneeID.Get(); has && value == 0 {
+			// The indexer uses 0 for "no assignee", while the web UI uses -1
+			assigneeID = -1
+		} else {
+			assigneeID = value
+		}
 	}
 
 	approvalCounts, err := issues.GetApprovalCounts(ctx)
