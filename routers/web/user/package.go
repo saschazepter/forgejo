@@ -9,7 +9,6 @@ import (
 	"slices"
 
 	"forgejo.org/models/db"
-	org_model "forgejo.org/models/organization"
 	packages_model "forgejo.org/models/packages"
 	container_model "forgejo.org/models/packages/container"
 	"forgejo.org/models/perm"
@@ -106,21 +105,6 @@ func ListPackages(ctx *context.Context) {
 	if err != nil {
 		ctx.ServerError("LoadHeaderCount", err)
 		return
-	}
-
-	// TODO: context/org -> HandleOrgAssignment() can not be used
-	if ctx.ContextUser.IsOrganization() {
-		org := org_model.OrgFromUser(ctx.ContextUser)
-		ctx.Data["Org"] = org
-		ctx.Data["OrgLink"] = ctx.ContextUser.OrganisationLink()
-
-		if ctx.Doer != nil {
-			ctx.Data["IsOrganizationMember"], _ = org_model.IsOrganizationMember(ctx, org.ID, ctx.Doer.ID)
-			ctx.Data["IsOrganizationOwner"], _ = org_model.IsOrganizationOwner(ctx, org.ID, ctx.Doer.ID)
-		} else {
-			ctx.Data["IsOrganizationMember"] = false
-			ctx.Data["IsOrganizationOwner"] = false
-		}
 	}
 
 	pager := context.NewPagination(int(total), setting.UI.PackagesPagingNum, page, 5)
