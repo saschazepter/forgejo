@@ -6,6 +6,7 @@ package integration
 import (
 	"testing"
 
+	auth_model "forgejo.org/models/auth"
 	"forgejo.org/models/db"
 	git_model "forgejo.org/models/git"
 	"forgejo.org/models/unittest"
@@ -227,4 +228,21 @@ func TestGetLatestCommitStatusForRepoCommitIDs(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, map[string][]*git_model.CommitStatus{}, repoStatuses)
 	})
+}
+
+func TestUpdateCommitStatusSummary(t *testing.T) {
+	defer tests.PrepareTestEnv(t)()
+
+	const sha = "65f1bf27bc3bf70f64657658635e66094edbcb4d" // existing commit in user2/repo1
+	ctx := NewAPITestContext(t, "user2", "repo1", auth_model.AccessTokenScopeWriteRepository)
+	for _, status := range []structs.CreateStatusOption{
+		{Context: "ci", State: structs.CommitStatusFailure, TargetURL: "https://ci.example.com/runs/1"},
+		{Context: "ci", State: structs.CommitStatusSuccess, TargetURL: "https://ci.example.com/runs/2"},
+	} {
+		doAPICreateCommitStatus(ctx, sha, status)(t)
+
+		summary := unittest.AssertExistsAndLoadBean(t, &git_model.CommitStatusSummary{RepoID: 1, SHA: sha})
+		assert.Equal(t, status.State, summary.State)
+		assert.Equal(t, status.TargetURL, summary.TargetURL)
+	}
 }
